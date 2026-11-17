@@ -1,0 +1,54 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "./auth";
+import { Loading } from "./components/Common";
+import AppShell from "./components/Layout";
+import { AuthPage } from "./pages/Auth";
+import { BuyerHome, NewDemand } from "./pages/Buyer";
+import { FarmerHome, HarvestDetail, NewHarvest } from "./pages/Farmer";
+import Landing from "./pages/Landing";
+import Offers from "./pages/Offers";
+
+function Home() {
+  const { user } = useAuth();
+  return user.role === "farmer" ? <FarmerHome /> : <BuyerHome />;
+}
+
+function Private({ children }) {
+  const { user, ready } = useAuth();
+  if (!ready) return <Loading text="Opening FarmLink" />;
+  return user ? children : <Navigate to="/login" replace />;
+}
+
+function FarmerOnly({ children }) {
+  const { user } = useAuth();
+  return user.role === "farmer" ? children : <Navigate to="/app" replace />;
+}
+function BuyerOnly({ children }) {
+  const { user } = useAuth();
+  return user.role === "buyer" ? children : <Navigate to="/app" replace />;
+}
+
+// Signed-in people go straight to their app instead of seeing the landing page again.
+function Public({ children }) {
+  const { user, ready } = useAuth();
+  if (!ready) return <Loading text="Opening FarmLink" />;
+  return user ? <Navigate to="/app" replace /> : children;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Public><Landing /></Public>} />
+      <Route path="/login" element={<Public><AuthPage mode="login" /></Public>} />
+      <Route path="/register" element={<Public><AuthPage mode="register" /></Public>} />
+      <Route path="/app" element={<Private><AppShell /></Private>}>
+        <Route index element={<Home />} />
+        <Route path="harvests/new" element={<FarmerOnly><NewHarvest /></FarmerOnly>} />
+        <Route path="harvests/:id" element={<FarmerOnly><HarvestDetail /></FarmerOnly>} />
+        <Route path="demands/new" element={<BuyerOnly><NewDemand /></BuyerOnly>} />
+        <Route path="offers" element={<Offers />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

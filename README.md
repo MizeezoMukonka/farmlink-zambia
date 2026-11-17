@@ -1,0 +1,144 @@
+# FarmLink Zambia (Stage 1: Harvest + Sell)
+
+Two parts: a Python API (`app/`) and a React web app (`frontend/`).
+
+Farmers record expected harvests. Buyers list what they need. FarmLink matches the
+two, warns the farmer early when part of a harvest has no buyer, and suggests
+processors and food-recovery partners for the surplus.
+
+This is Stage 1 of the plan. The Grow (AI advice) module comes later.
+
+## Run it
+
+Open two terminals.
+
+**Terminal 1: the API**
+
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+export FARMLINK_SECRET_KEY="$(python3 -c 'import secrets;print(secrets.token_urlsafe(48))')"
+uvicorn app.main:app --reload
+```
+
+The API page is at http://127.0.0.1:8000/docs.
+
+**Terminal 2: the web app** (needs Node 20 or newer)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The web app sends `/api/...` requests to the API
+on port 8000 for you, so there is nothing to configure while developing.
+
+Try it as a farmer and as a buyer at the same time: use one normal browser window and one
+private window. Register buyers first and post demand for tomatoes, then register a farmer
+and add a harvest.
+
+Run the tests:
+
+```bash
+python3 -m pytest -q          # API: 26 tests
+cd frontend && npm test       # web app: 8 tests
+```
+
+## The one rule that matters
+
+Three different things are never mixed up:
+
+| State | Meaning | Counts as saved? |
+|---|---|---|
+| **Matched** | FarmLink *suggests* a buyer. Nobody has been asked yet. | No |
+| **Offered** | The farmer sent an offer. The buyer has not answered. | No |
+| **Confirmed** | The buyer accepted (fully or partly). | Yes |
+
+Only confirmed quantities appear as `confirmed_kg`. Cancelling an order releases its
+quantity again.
+
+## How matching works (`app/matching.py`)
+
+1. Market buyers (trader, restaurant, retailer, institution) are served first:
+   highest price first, then earliest listing.
+2. What is left is the **surplus**. This is the early-warning number.
+3. The surplus is suggested to processors, then food-recovery partners.
+4. Anything still left is **unplaced**.
+
+Example: 500 kg of tomatoes, buyers want 250 kg, so `surplus_kg = 250` and the farmer is warned.
+A processor then confirms 150 kg, leaving 100 kg that still needs a destination.
+
+## API summary
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| POST | `/auth/register`, `/auth/login` | anyone | Create account, get a token |
+| GET | `/auth/me` | any | Current user |
+| POST/GET | `/harvests` | farmer | Record / list harvest plans |
+| GET | `/harvests/{id}/status` | farmer | Matched, offered, confirmed, surplus, suggestions |
+| GET | `/dashboard` | farmer | Totals across all plans |
+| POST | `/demands` | buyer | List what you want to buy |
+| GET | `/demands?crop=` | any | Browse open demand |
+| GET | `/demands/mine`, POST `/demands/{id}/close` | buyer | Manage listings |
+| POST | `/offers` | farmer | Send an offer to a buyer |
+| GET | `/offers` | any | Offers you sent (farmer) or received (buyer) |
+| POST | `/offers/{id}/respond` | buyer | Accept (all or part) or reject |
+| POST | `/offers/{id}/cancel` | farmer or buyer | Cancel a pending or confirmed order |
+
+## Photos
+
+The landing page has three photo slots. Until you add real photos it shows drawn
+illustrations, so nothing looks broken. Put JPG files in `frontend/public/photos/`
+named `hero.jpg`, `farmers.jpg` and `market.jpg` and they replace the drawings
+automatically. `frontend/public/photos/README.txt` explains which photo goes where,
+how to keep them small for slow phone data, and the permission and licence points
+to check. Use your own photos of real farms and markets if you can.
+
+## What has and has not been tested
+
+- Tested: the matching rules, and the full flow from the milestone (500 kg of tomatoes,
+  offers, partial acceptance, rejection, cancellation, access control, dates and quantities).
+  Data was also checked to survive a server restart.
+- The web app was tested by driving the real API through a real browser: registering
+  farmers and buyers, posting demand, offering, accepting in full and in part, declining,
+  cancelling, logging out and back in, and a phone-sized screen with no sideways scrolling.
+- Not tested: real phones and slow networks, screen readers, and Nyanja or Bemba (English only so far).
+- Tested only with **SQLite**. PostgreSQL is supported by setting `DATABASE_URL`
+  (for example `postgresql+psycopg://user:pass@localhost/farmlink`, plus `pip install "psycopg[binary]"`),
+  but run the tests against it before relying on it.
+
+## Known gaps before real users
+
+- The login token is kept in the browser's local storage. Move to secure cookies before handling money.
+
+- Tables are created automatically. Add Alembic migrations before the first deployment.
+- No password reset, email verification, or rate limiting on login.
+- Buyers are not verified. Decide how you will verify them before real money or produce moves.
+- Matching ignores location and distance, and delivery dates versus harvest dates.
+- No payments or delivery tracking. Offers record agreement only.
+- Food safety: the system does not check that produce is fit for a recovery partner. Add a
+  quality or condition field and rules for it with advice from a food safety expert.
+- Concurrency: two simultaneous accepts on the same demand could both pass the remaining-quantity
+  check. Add row locking (`SELECT ... FOR UPDATE`) when moving to PostgreSQL.
+
+## Project layout
+
+```
+app/
+  matching.py      pure matching and status logic (no database)
+  services.py      business rules: offers, confirmation, cancellation
+  models.py        database tables
+  schemas.py       request and response shapes
+  security.py      password hashing and login tokens
+  routers/         thin API endpoints
+frontend/
+  src/pages/       landing, sign-in, farmer, buyer and offers screens
+  src/components/  harvest bar, offer card, layout, illustrations
+  public/photos/   put your real photos here
+tests/
+  test_matching.py        unit tests for the engine
+  test_milestone_flow.py  end-to-end API tests
+```
