@@ -46,10 +46,10 @@ export default function Landing() {
         </div>
 
         <div className="hero-photo">
-          <Photo name="hero" scene="field" alt="A farmer's field of tomatoes ready for harvest" />
+          <Photo name="hero" scene="field" alt="Rows of cabbages growing in a large farm field" />
           <div className="float-card" aria-label="Example of the harvest bar">
             <div className="row">
-              <strong>500 kg tomatoes</strong>
+              <strong>500 kg cabbages</strong>
               <span className="tag">Example</span>
             </div>
             <div className="bar small" aria-hidden="true">
@@ -97,7 +97,7 @@ export default function Landing() {
         <p className="sub">Farmers need buyers. Buyers need reliable supply. FarmLink puts them in one place.</p>
         <div className="audience">
           <article>
-            <Photo name="farmers" scene="crate" alt="Crate of fresh tomatoes from the farm" />
+            <Photo name="farmers" scene="crate" alt="Ripe tomatoes growing on the vine" />
             <div className="body">
               <h3>For farmers</h3>
               <ul className="ticks">
@@ -124,7 +124,7 @@ export default function Landing() {
             </div>
           </article>
           <article>
-            <Photo name="market" scene="market" alt="A market stall with crates of vegetables" />
+            <Photo name="market" scene="market" alt="Crates of fresh tomatoes ready for market" />
             <div className="body">
               <h3>For buyers</h3>
               <ul className="ticks">
@@ -150,6 +150,25 @@ export default function Landing() {
               </Link>
             </div>
           </article>
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="field">
+        <h2 id="field">From the field to the market</h2>
+        <p className="sub">Every kilogram you grow is worth more when it reaches a buyer on time.</p>
+        <div className="gallery">
+          <figure>
+            <Photo name="machines" scene="field" alt="Tractors cutting a green field" />
+            <figcaption>Grow</figcaption>
+          </figure>
+          <figure>
+            <Photo name="fieldwork" scene="field" alt="Farm work: seedlings, greenhouses, maize and irrigation" position="center 30%" />
+            <figcaption>Harvest</figcaption>
+          </figure>
+          <figure>
+            <Photo name="harvest-tech" scene="market" alt="Farm, grain store, truck and handshake linked by a laptop dashboard" position="center 15%" />
+            <figcaption>Sell</figcaption>
+          </figure>
         </div>
       </section>
 

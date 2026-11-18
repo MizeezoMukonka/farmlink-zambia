@@ -466,6 +466,39 @@ select {
   color: var(--leaf);
   margin-top: 2px;
 }
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.gallery figure {
+  margin: 0;
+  position: relative;
+}
+.gallery .photo {
+  aspect-ratio: 4 / 5;
+  border-radius: var(--radius-lg);
+}
+.gallery figcaption {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: var(--surface);
+  color: var(--ink, inherit);
+  font-family: var(--display);
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(10, 30, 15, 0.25);
+}
+@media (max-width: 860px) {
+  .gallery {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gallery .photo {
+    aspect-ratio: 16 / 10;
+  }
+}
 .band {
   background: var(--leaf);
   color: var(--on-leaf);
