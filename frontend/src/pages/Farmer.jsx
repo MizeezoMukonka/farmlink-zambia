@@ -210,7 +210,9 @@ function Suggestion({ s, harvestId, alreadyOffered, onSent }) {
   return (
     <div className="suggest">
       <div>
-        <div className="name">{s.buyer_name}</div>
+        <div className="name">
+          <Link to={`/app/people/${s.buyer_id}`}>{s.buyer_name}</Link>
+        </div>
         <div className="detail">
           {titleCase(buyerTypeShort(s.buyer_type))}, wants {kg(s.quantity_kg)} at{" "}
           {s.price_per_kg > 0 ? `${money(s.price_per_kg)} per kg` : "no payment (donation)"}

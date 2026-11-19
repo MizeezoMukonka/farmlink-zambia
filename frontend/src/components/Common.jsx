@@ -11,6 +11,8 @@ import {
   TriangleAlert,
   Wheat,
 } from "lucide-react";
+import { useState } from "react";
+import { mediaUrl } from "../api";
 
 export const BUYER_TYPES = [
   { value: "trader", label: "Market trader" },
@@ -41,6 +43,26 @@ export function CropIcon({ crop, size = 22 }) {
   return (
     <span className="cropicon" aria-hidden="true">
       <Icon size={size} />
+    </span>
+  );
+}
+
+/** A person's picture, or their initials on a green circle when they have none. */
+export function Avatar({ name, src, size = 40 }) {
+  const [failed, setFailed] = useState(false);
+  const initials = (name || "?")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join("");
+  return (
+    <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.4 }}>
+      {src && !failed ? (
+        <img src={mediaUrl(src)} alt="" onError={() => setFailed(true)} />
+      ) : (
+        <span aria-hidden="true">{initials}</span>
+      )}
     </span>
   );
 }

@@ -7,6 +7,7 @@ import { BuyerHome, NewDemand } from "./pages/Buyer";
 import { FarmerHome, HarvestDetail, NewHarvest } from "./pages/Farmer";
 import Landing from "./pages/Landing";
 import Offers from "./pages/Offers";
+import { MyProfile, PublicProfile } from "./pages/Profile";
 
 function Home() {
   const { user } = useAuth();
@@ -47,6 +48,8 @@ export default function App() {
         <Route path="harvests/:id" element={<FarmerOnly><HarvestDetail /></FarmerOnly>} />
         <Route path="demands/new" element={<BuyerOnly><NewDemand /></BuyerOnly>} />
         <Route path="offers" element={<Offers />} />
+        <Route path="profile" element={<MyProfile />} />
+        <Route path="people/:id" element={<PublicProfile />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

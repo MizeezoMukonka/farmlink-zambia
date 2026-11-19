@@ -46,9 +46,16 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  // Re-read the signed-in person, e.g. after they change their name or picture.
+  const refreshUser = useCallback(async () => {
+    const me = await api("/auth/me");
+    setUser(me);
+    return me;
+  }, []);
+
   const value = useMemo(
-    () => ({ user, ready, login, register, logout }),
-    [user, ready, login, register, logout]
+    () => ({ user, ready, login, register, logout, refreshUser }),
+    [user, ready, login, register, logout, refreshUser]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

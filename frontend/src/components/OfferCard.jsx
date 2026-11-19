@@ -1,5 +1,6 @@
 import { Check, X } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAction } from "../hooks";
 import { kg, money, titleCase } from "../format";
@@ -19,6 +20,7 @@ export default function OfferCard({ offer, role, onChanged }) {
   const pending = offer.status === "pending";
   const confirmed = offer.status === "accepted" || offer.status === "partially_accepted";
   const who = role === "farmer" ? offer.buyer_name : offer.farmer_name;
+  const whoId = role === "farmer" ? offer.buyer_id : offer.farmer_id;
 
   const respond = (body) =>
     run(async () => {
@@ -51,7 +53,7 @@ export default function OfferCard({ offer, role, onChanged }) {
             {kg(offer.quantity_offered_kg)} {offer.crop}
           </h3>
           <div className="meta">
-            {role === "farmer" ? "To" : "From"} {who}
+            {role === "farmer" ? "To" : "From"} <Link to={`/app/people/${whoId}`}>{who}</Link>
             {role === "farmer" && offer.buyer_type ? ` (${buyerTypeShort(offer.buyer_type)})` : ""}
             {" · "}
             {offer.price_per_kg > 0 ? `${money(offer.price_per_kg)} per kg` : "donation"}

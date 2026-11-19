@@ -1,7 +1,8 @@
-import { ClipboardList, House, LogOut, PackagePlus, Sprout, Store, Handshake } from "lucide-react";
+import { ClipboardList, House, LogOut, PackagePlus, Sprout, Store, Handshake, UserRound } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { tokenStore } from "../api";
 import { useAuth } from "../auth";
+import { Avatar } from "./Common";
 
 export function Logo({ to = "/" }) {
   return (
@@ -18,11 +19,13 @@ const FARMER_NAV = [
   { to: "/app", label: "Home", Icon: House, end: true },
   { to: "/app/harvests/new", label: "Add harvest", Icon: PackagePlus },
   { to: "/app/offers", label: "Offers", Icon: Handshake },
+  { to: "/app/profile", label: "Profile", Icon: UserRound },
 ];
 const BUYER_NAV = [
   { to: "/app", label: "My demand", Icon: Store, end: true },
   { to: "/app/demands/new", label: "Add demand", Icon: ClipboardList },
   { to: "/app/offers", label: "Offers", Icon: Handshake },
+  { to: "/app/profile", label: "Profile", Icon: UserRound },
 ];
 
 function Links({ items }) {
@@ -52,9 +55,10 @@ export default function AppShell() {
             <Links items={items} />
           </nav>
           <div className="who">
-            <span>
+            <Link to="/app/profile" className="whoname" aria-label="Your profile">
+              <Avatar name={user.name} src={user.picture_url} size={34} />
               <b>{user.name}</b>
-            </span>
+            </Link>
             <button type="button" className="btn btn-quiet btn-small" onClick={leave}>
               <LogOut size={18} aria-hidden="true" />
               Log out

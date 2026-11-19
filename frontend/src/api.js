@@ -44,6 +44,8 @@ const FIELD_NAMES = {
   asking_price_per_kg: "Price",
   price_per_kg: "Price",
   buyer_type: "Buyer type",
+  description: "About you",
+  file: "Picture",
 };
 
 function friendlyMessage(msg) {
@@ -71,7 +73,10 @@ export function describeError(detail) {
   return "Something went wrong. Please try again.";
 }
 
-export async function api(path, { method = "GET", json, form } = {}) {
+/** Turn a server path such as /media/profiles/x.jpg into an address the browser can load. */
+export const mediaUrl = (path) => (path ? `${BASE}${path}` : null);
+
+export async function api(path, { method = "GET", json, form, file } = {}) {
   const headers = {};
   const token = tokenStore.get();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -82,6 +87,10 @@ export async function api(path, { method = "GET", json, form } = {}) {
     body = JSON.stringify(json);
   } else if (form) {
     body = new URLSearchParams(form);
+  } else if (file) {
+    // The browser sets the multipart boundary itself, so no Content-Type here.
+    body = new FormData();
+    body.append("file", file);
   }
 
   let res;

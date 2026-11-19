@@ -936,7 +936,7 @@ h2.sect {
   .topnav {
     display: none;
   }
-  .appbar .who span {
+  .appbar .who .whoname b {
     display: none;
   }
   .tabbar {
@@ -992,4 +992,87 @@ h2.sect {
   .photo img {
     transition: none;
   }
+}
+
+/* ---------- profiles ---------- */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--leaf);
+  color: var(--on-leaf);
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.whoname {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+.picedit {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.picedit .hint {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.privacy-note {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--leaf-soft);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin: 4px 0 16px;
+  overflow-wrap: anywhere;
+}
+.profilehead {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.profilehead h1 {
+  margin: 0 0 4px;
+  font-size: clamp(24px, 4vw, 34px);
+  overflow-wrap: anywhere;
+}
+.verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--leaf);
+  font-weight: 700;
+}
+.field textarea {
+  width: 100%;
+  font: inherit;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  resize: vertical;
+}
+.card .meta a,
+.suggest .name a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
