@@ -43,9 +43,25 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 26 tests
+python3 -m pytest -q          # API: 64 tests
 cd frontend && npm test       # web app: 8 tests
 ```
+
+## Database migrations
+
+The API brings the database up to date every time it starts, using Alembic
+(`migrations/`). An existing `farmlink.db` keeps all its data. To change a table, edit
+`app/models.py`, then run `alembic revision --autogenerate -m "what changed"` and check
+the file it writes. By hand: `alembic upgrade head`. A test confirms the migrations and the
+models always describe the same tables.
+
+## Profiles and pictures
+
+Everyone has a profile (`/app/profile`). Other signed-in people see only name, area,
+description, picture, member-since and, for farmers, upcoming harvests. Email is never
+included, and no phone number or coordinates are stored. Pictures are re-encoded as a
+512 px JPEG (which removes hidden location data), saved under `uploads/` (change with
+`FARMLINK_UPLOAD_DIR`) with a random name. Back up `uploads/` with the database.
 
 ## The one rule that matters
 
@@ -87,6 +103,9 @@ A processor then confirms 150 kg, leaving 100 kg that still needs a destination.
 | GET | `/offers` | any | Offers you sent (farmer) or received (buyer) |
 | POST | `/offers/{id}/respond` | buyer | Accept (all or part) or reject |
 | POST | `/offers/{id}/cancel` | farmer or buyer | Cancel a pending or confirmed order |
+| GET/PUT | `/profiles/me` | any | Your private profile / edit name, area, description |
+| POST/DELETE | `/profiles/me/picture` | any | Upload (JPEG, PNG, WebP, up to 2 MB) or remove your picture |
+| GET | `/profiles/{id}` | any | Someone's public profile |
 
 ## Photos
 
@@ -114,7 +133,8 @@ to check. Use your own photos of real farms and markets if you can.
 
 - The login token is kept in the browser's local storage. Move to secure cookies before handling money.
 
-- Tables are created automatically. Add Alembic migrations before the first deployment.
+- Profile pictures are stored on local disk. Move them to object storage before running on more than one server.
+- The upload size limit is checked after the request reaches the app; also cap request size at the web server in production.
 - No password reset, email verification, or rate limiting on login.
 - Buyers are not verified. Decide how you will verify them before real money or produce moves.
 - Matching ignores location and distance, and delivery dates versus harvest dates.

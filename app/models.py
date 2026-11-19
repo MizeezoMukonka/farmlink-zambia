@@ -49,6 +49,30 @@ class User(Base):
     location: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
+    # Public profile details. The row is created the first time it is needed.
+    profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False, lazy="joined")
+
+    @property
+    def picture_url(self) -> str | None:
+        if self.profile is not None and self.profile.picture:
+            return f"/media/profiles/{self.profile.picture}"
+        return None
+
+
+class Profile(Base):
+    """Public-facing profile. Private account data (email, password) stays on User."""
+
+    __tablename__ = "profiles"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    description: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    picture: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Nothing in the app sets this yet. Registering never makes anyone "verified".
+    verification_status: Mapped[str] = mapped_column(String(20), default="unverified", server_default="unverified")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+    user: Mapped[User] = relationship(back_populates="profile")
+
 
 class HarvestPlan(Base):
     __tablename__ = "harvest_plans"

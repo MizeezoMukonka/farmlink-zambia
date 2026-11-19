@@ -37,6 +37,7 @@ def _status_out(db: Session, harvest: HarvestPlan) -> HarvestStatusOut:
             out.append(
                 SuggestionOut(
                     demand_id=listing.id,
+                    buyer_id=listing.buyer_id,
                     buyer_name=listing.buyer.name,
                     buyer_type=listing.buyer.buyer_type,
                     price_per_kg=listing.price_per_kg,

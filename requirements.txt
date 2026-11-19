@@ -1,6 +1,8 @@
 fastapi>=0.115
 uvicorn[standard]>=0.30
 sqlalchemy>=2.0,<2.1
+alembic>=1.13
+pillow>=10.3
 pydantic>=2.7
 email-validator>=2.1
 python-multipart>=0.0.9

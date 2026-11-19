@@ -43,6 +43,7 @@ class UserOut(BaseModel):
     role: str
     buyer_type: str | None
     location: str
+    picture_url: str | None = None
 
 
 class TokenOut(BaseModel):
@@ -92,6 +93,7 @@ class DemandOut(BaseModel):
     needed_by: date
     location: str
     is_open: bool
+    buyer_id: int
     buyer_name: str
     buyer_type: str | None
 
@@ -115,7 +117,9 @@ class OfferOut(BaseModel):
     quantity_offered_kg: int
     quantity_confirmed_kg: int
     status: str
+    farmer_id: int
     farmer_name: str
+    buyer_id: int
     buyer_name: str
     buyer_type: str | None
     price_per_kg: Decimal
@@ -125,6 +129,7 @@ class OfferOut(BaseModel):
 
 class SuggestionOut(BaseModel):
     demand_id: int
+    buyer_id: int
     buyer_name: str
     buyer_type: str
     price_per_kg: Decimal
@@ -158,3 +163,62 @@ class DashboardOut(BaseModel):
     total_offered_kg: int
     total_surplus_warning_kg: int
     confirmed_to_alternatives_kg: int
+
+
+# --- profiles -----------------------------------------------------------------
+
+
+class ProfileUpdate(BaseModel):
+    """Only these fields can be changed. Email, role and buyer type cannot."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    location: str | None = Field(default=None, min_length=1, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+
+    @field_validator("name", "location")
+    @classmethod
+    def tidy(cls, v: str | None) -> str | None:
+        return None if v is None else _clean(v)
+
+    @field_validator("description")
+    @classmethod
+    def tidy_description(cls, v: str | None) -> str | None:
+        return None if v is None else v.strip()
+
+
+class MyProfileOut(BaseModel):
+    """Private view: what the signed-in person sees about themselves."""
+
+    id: int
+    email: str
+    name: str
+    role: str
+    buyer_type: str | None
+    location: str
+    description: str
+    picture_url: str | None
+    verification_status: str
+    member_since: datetime
+
+
+class PublicListingOut(BaseModel):
+    crop: str
+    quantity_kg: int
+    asking_price_per_kg: Decimal
+    expected_date: date
+    location: str
+
+
+class PublicProfileOut(BaseModel):
+    """Public view. It must never gain email, phone, password or coordinates."""
+
+    id: int
+    name: str
+    role: str
+    buyer_type: str | None
+    location: str
+    description: str
+    picture_url: str | None
+    verification_status: str
+    member_since: datetime
+    listings: list[PublicListingOut]

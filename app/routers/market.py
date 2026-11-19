@@ -23,6 +23,7 @@ def _demand_out(db: Session, d: DemandListing) -> DemandOut:
         needed_by=d.needed_by,
         location=d.location,
         is_open=d.is_open,
+        buyer_id=d.buyer_id,
         buyer_name=d.buyer.name,
         buyer_type=d.buyer.buyer_type,
     )
@@ -37,7 +38,9 @@ def _offer_out(o: Offer) -> OfferOut:
         quantity_offered_kg=o.quantity_offered_kg,
         quantity_confirmed_kg=o.quantity_confirmed_kg,
         status=o.status.value,
+        farmer_id=o.harvest.farmer_id,
         farmer_name=o.harvest.farmer.name,
+        buyer_id=o.demand.buyer_id,
         buyer_name=o.demand.buyer.name,
         buyer_type=o.demand.buyer.buyer_type,
         price_per_kg=o.demand.price_per_kg,

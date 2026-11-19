@@ -7,16 +7,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import models  # noqa: F401  (registers the tables)
-from .database import Base, engine
-from .routers import auth, harvests, market
+from .migrate import upgrade_to_head
+from .routers import auth, harvests, market, profiles
 from .services import DomainError
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Simple table creation for the MVP. Move to Alembic migrations before
-    # the first real deployment so schema changes are tracked.
-    Base.metadata.create_all(bind=engine)
+    # Schema changes are tracked as Alembic migrations (see migrations/).
+    upgrade_to_head()
     yield
 
 
@@ -54,3 +53,4 @@ def health():
 app.include_router(auth.router)
 app.include_router(harvests.router)
 app.include_router(market.router)
+app.include_router(profiles.router)
