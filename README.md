@@ -43,8 +43,8 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 64 tests
-cd frontend && npm test       # web app: 8 tests
+python3 -m pytest -q          # API: 91 tests
+cd frontend && npm test       # web app: 12 tests
 ```
 
 ## Database migrations
@@ -62,6 +62,21 @@ description, picture, member-since and, for farmers, upcoming harvests. Email is
 included, and no phone number or coordinates are stored. Pictures are re-encoded as a
 512 px JPEG (which removes hidden location data), saved under `uploads/` (change with
 `FARMLINK_UPLOAD_DIR`) with a random name. Back up `uploads/` with the database.
+
+## Locations and distance
+
+Farmers and buyers choose a province and district (and optionally a town) under
+**Profile**. They can also press "Use my current location": the browser asks permission, the
+nearest district is pre-selected, and the person reviews it before saving. Declining is fine.
+
+Privacy rules, all covered by tests:
+- The exact GPS point lives in its own table (`locations`) and is returned only to its owner.
+- Distances shown to others use a point snapped to a ~5 km grid (or the district centre when there is no
+  GPS), rounded to the nearest 5 km. Trying several search locations cannot reveal a farm's exact position.
+- Re-saving a location without GPS deletes the saved GPS point.
+
+`app/geo.py` holds the district list. It has the main districts of each province with approximate
+centres (about 10 to 20 km accuracy), not all of Zambia's districts yet. Check it against the official list.
 
 ## The one rule that matters
 
@@ -105,7 +120,9 @@ A processor then confirms 150 kg, leaving 100 kg that still needs a destination.
 | POST | `/offers/{id}/cancel` | farmer or buyer | Cancel a pending or confirmed order |
 | GET/PUT | `/profiles/me` | any | Your private profile / edit name, area, description |
 | POST/DELETE | `/profiles/me/picture` | any | Upload (JPEG, PNG, WebP, up to 2 MB) or remove your picture |
-| GET | `/profiles/{id}` | any | Someone's public profile |
+| GET | `/profiles/{id}` | any | Someone's public profile, with approximate distance |
+| GET | `/locations/areas` | anyone | Provinces and districts |
+| GET/PUT | `/locations/me` | any | Your private location (province, district, town, optional GPS) |
 
 ## Photos
 
@@ -137,7 +154,8 @@ to check. Use your own photos of real farms and markets if you can.
 - The upload size limit is checked after the request reaches the app; also cap request size at the web server in production.
 - No password reset, email verification, or rate limiting on login.
 - Buyers are not verified. Decide how you will verify them before real money or produce moves.
-- Matching ignores location and distance, and delivery dates versus harvest dates.
+- Matching ignores location and distance, and delivery dates versus harvest dates. Distance exists on profiles but is not used by matching yet.
+- The district list is partial, and GPS is stored as plain database values (use disk encryption and database access controls in production).
 - No payments or delivery tracking. Offers record agreement only.
 - Food safety: the system does not check that produce is fit for a recovery partner. Add a
   quality or condition field and rules for it with advice from a food safety expert.

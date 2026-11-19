@@ -4,7 +4,7 @@ import enum
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, Numeric, String
+from sqlalchemy import CheckConstraint, Date, DateTime, Float, ForeignKey, Integer, Numeric, String
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -51,6 +51,8 @@ class User(Base):
 
     # Public profile details. The row is created the first time it is needed.
     profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False, lazy="joined")
+    # Private structured location (district and optional exact GPS). See Location.
+    place: Mapped["Location | None"] = relationship(back_populates="user", uselist=False)
 
     @property
     def picture_url(self) -> str | None:
@@ -72,6 +74,31 @@ class Profile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
     user: Mapped[User] = relationship(back_populates="profile")
+
+
+class Location(Base):
+    """Where a farmer's farm or a buyer's business is. PRIVATE.
+
+    Province, district and town are shown publicly as a general area. The exact
+    latitude and longitude are never returned by any endpoint except to their
+    owner, and distances shown to others use a coarsened point (see geo.py).
+    """
+
+    __tablename__ = "locations"
+    __table_args__ = (
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="ck_locations_coordinates_pair"),
+    )
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    province: Mapped[str] = mapped_column(String(40))
+    district: Mapped[str] = mapped_column(String(60))
+    town: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    source: Mapped[str] = mapped_column(String(10), default="manual")  # "manual" or "gps"
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+    user: Mapped[User] = relationship(back_populates="place")
 
 
 class HarvestPlan(Base):

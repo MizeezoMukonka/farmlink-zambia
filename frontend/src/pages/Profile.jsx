@@ -3,7 +3,9 @@ import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { Avatar, buyerTypeLabel, ErrorNotice, Field, Loading, Notice, PLACES } from "../components/Common";
+import { Avatar, buyerTypeLabel, ErrorNotice, Field, Loading, Notice } from "../components/Common";
+import LocationEditor from "../components/LocationEditor";
+import { distanceText } from "../geo";
 import { kg, money, shortDate } from "../format";
 import { useAction, useLoad } from "../hooks";
 
@@ -109,7 +111,7 @@ export function MyProfile() {
 function MyProfileForm({ profile, reload, refreshUser }) {
   const { busy, error, run } = useAction();
   const [saved, setSaved] = useState(false);
-  const [f, setF] = useState({ name: profile.name, location: profile.location, description: profile.description });
+  const [f, setF] = useState({ name: profile.name, description: profile.description });
   const set = (k) => (e) => {
     setSaved(false);
     setF((x) => ({ ...x, [k]: e.target.value }));
@@ -147,14 +149,6 @@ function MyProfileForm({ profile, reload, refreshUser }) {
         <Field label={profile.role === "farmer" ? "Your name or farm name" : "Your name or business name"} htmlFor="pname">
           <input id="pname" value={f.name} onChange={set("name")} required maxLength={120} />
         </Field>
-        <Field label="Where are you based?" htmlFor="ploc" hint="Only the town or area is shown. Never your exact address.">
-          <input id="ploc" list="places" value={f.location} onChange={set("location")} required maxLength={120} />
-          <datalist id="places">
-            {PLACES.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
-        </Field>
         <Field
           label="About you"
           htmlFor="pdesc"
@@ -180,6 +174,9 @@ function MyProfileForm({ profile, reload, refreshUser }) {
           {busy ? "Saving" : "Save profile"}
         </button>
       </form>
+
+      <h2 className="sect">{profile.role === "farmer" ? "Where your farm is" : "Where your business is"}</h2>
+      <LocationEditor role={profile.role} />
     </div>
   );
 }
@@ -206,7 +203,16 @@ export function PublicProfile() {
             {isFarmer ? "Farmer" : buyerTypeLabel(p.buyer_type)}
             {" · "}
             <MapPin size={16} className="icon" aria-hidden="true" />
-            {p.location}
+            {p.district ? `${p.district}, ${p.province}` : p.location}
+          </p>
+          <p className="meta">
+            {p.distance_km !== null ? (
+              <b>{distanceText(p.distance_km)} from you</b>
+            ) : (
+              <>
+                Distance unknown. <Link to="/app/profile">Set your location</Link> and ask them to do the same to see it.
+              </>
+            )}
           </p>
           <p className="meta">
             Member since {memberSince(p.member_since)}

@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import media
+from .. import geo, media
 from ..database import get_db
 from ..deps import current_user
 from ..models import HarvestPlan, Profile, Role, User
@@ -22,6 +22,12 @@ def _profile_of(db: Session, user: User) -> Profile:
         db.add(user.profile)
         db.flush()
     return user.profile
+
+
+def _public_point(user: User):
+    """A coarse position for distances shown to others. Never the exact GPS point."""
+    pl = user.place
+    return geo.public_point(pl.province, pl.district, pl.latitude, pl.longitude) if pl else None
 
 
 def _mine(user: User) -> MyProfileOut:
@@ -50,8 +56,6 @@ def update_my_profile(body: ProfileUpdate, user: User = Depends(current_user), d
     changes = body.model_dump(exclude_unset=True, exclude_none=True)
     if "name" in changes:
         user.name = changes["name"]
-    if "location" in changes:
-        user.location = changes["location"]
     if body.description is not None:
         _profile_of(db, user).description = body.description
     db.add(user)
@@ -120,6 +124,9 @@ def public_profile(user_id: int, viewer: User = Depends(current_user), db: Sessi
             for h in rows
         ]
     p = person.profile
+    distance = None
+    if viewer.id != person.id:
+        distance = geo.approx_distance_km(_public_point(viewer), _public_point(person))
     return PublicProfileOut(
         id=person.id,
         name=person.name,
@@ -130,6 +137,9 @@ def public_profile(user_id: int, viewer: User = Depends(current_user), db: Sessi
         picture_url=person.picture_url,
         verification_status=p.verification_status if p else "unverified",
         member_since=person.created_at,
+        province=person.place.province if person.place else None,
+        district=person.place.district if person.place else None,
+        distance_km=distance,
         listings=listings,
     )
 

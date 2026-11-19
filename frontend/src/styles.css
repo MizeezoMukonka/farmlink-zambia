@@ -1076,3 +1076,32 @@ h2.sect {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ---------- location editor ---------- */
+.locform {
+  margin-bottom: 32px;
+}
+.geobox {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin: 8px 0 12px;
+}
+.geobox .hint {
+  flex: 1 1 240px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.field select {
+  width: 100%;
+  font: inherit;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+.locform .meta {
+  margin-bottom: 12px;
+}

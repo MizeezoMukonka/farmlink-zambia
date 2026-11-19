@@ -169,13 +169,13 @@ class DashboardOut(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    """Only these fields can be changed. Email, role and buyer type cannot."""
+    """Only these fields can be changed. Email, role and buyer type cannot.
+    Location is changed through /locations/me."""
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
-    location: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=500)
 
-    @field_validator("name", "location")
+    @field_validator("name")
     @classmethod
     def tidy(cls, v: str | None) -> str | None:
         return None if v is None else _clean(v)
@@ -221,4 +221,52 @@ class PublicProfileOut(BaseModel):
     picture_url: str | None
     verification_status: str
     member_since: datetime
+    province: str | None = None
+    district: str | None = None
+    distance_km: int | None = None  # approximate, rounded to 5 km; None if either place is unknown
     listings: list[PublicListingOut]
+
+
+# --- locations ----------------------------------------------------------------
+
+
+class LocationIn(BaseModel):
+    province: str = Field(min_length=1, max_length=40)
+    district: str = Field(min_length=1, max_length=60)
+    town: str | None = Field(default=None, max_length=80)
+    latitude: float | None = None
+    longitude: float | None = None
+
+    @field_validator("province", "district")
+    @classmethod
+    def tidy_name(cls, v: str) -> str:
+        return _clean(v)
+
+    @field_validator("town")
+    @classmethod
+    def tidy_town(cls, v: str | None) -> str | None:
+        v = _clean(v) if v else ""
+        return v or None
+
+
+class LocationOut(BaseModel):
+    """Private: returned only to the person it belongs to."""
+
+    model_config = ConfigDict(from_attributes=True)
+    province: str
+    district: str
+    town: str | None
+    latitude: float | None
+    longitude: float | None
+    source: str
+
+
+class DistrictOut(BaseModel):
+    name: str
+    lat: float
+    lon: float
+
+
+class ProvinceOut(BaseModel):
+    name: str
+    districts: list[DistrictOut]

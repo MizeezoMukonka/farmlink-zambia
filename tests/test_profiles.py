@@ -47,11 +47,11 @@ def test_my_profile_is_private_and_starts_empty(farmer):
 
 def test_update_profile(farmer):
     r = farmer.client.put(
-        "/profiles/me", headers=farmer.headers, json={"description": "  Grows tomatoes.  ", "location": "Kafue"}
+        "/profiles/me", headers=farmer.headers, json={"description": "  Grows tomatoes.  ", "name": "Mary P"}
     )
     assert r.status_code == 200
     assert r.json()["description"] == "Grows tomatoes."
-    assert r.json()["location"] == "Kafue"
+    assert r.json()["name"] == "Mary P"
     assert farmer.get("/profiles/me").json()["description"] == "Grows tomatoes."
 
 
