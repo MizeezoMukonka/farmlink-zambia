@@ -2,15 +2,9 @@ import { Crosshair, MapPin, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { nearestDistrict } from "../geo";
+import { GEO_HELP, nearestDistrict } from "../geo";
 import { useAction, useLoad } from "../hooks";
 import { ErrorNotice, Field, Loading, Notice } from "./Common";
-
-const GEO_HELP = {
-  1: "Location permission was declined. That is fine: choose your province and district below.",
-  2: "Your device could not work out its position. Choose your province and district below.",
-  3: "Finding your position took too long. Try again, or choose your province and district below.",
-};
 
 export default function LocationEditor({ role }) {
   const state = useLoad(() => Promise.all([api("/locations/areas"), api("/locations/me")]));

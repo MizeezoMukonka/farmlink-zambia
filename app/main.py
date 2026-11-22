@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 
 from . import models  # noqa: F401  (registers the tables)
 from .migrate import upgrade_to_head
-from .routers import auth, harvests, locations, market, profiles
+from .routers import auth, harvests, locations, market, nearby, profiles
 from .services import DomainError
 
 
@@ -55,3 +55,4 @@ app.include_router(harvests.router)
 app.include_router(market.router)
 app.include_router(profiles.router)
 app.include_router(locations.router)
+app.include_router(nearby.router)

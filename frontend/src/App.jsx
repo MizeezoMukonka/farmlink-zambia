@@ -6,6 +6,7 @@ import { AuthPage } from "./pages/Auth";
 import { BuyerHome, NewDemand } from "./pages/Buyer";
 import { FarmerHome, HarvestDetail, NewHarvest } from "./pages/Farmer";
 import Landing from "./pages/Landing";
+import Nearby from "./pages/Nearby";
 import Offers from "./pages/Offers";
 import { MyProfile, PublicProfile } from "./pages/Profile";
 
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="harvests/new" element={<FarmerOnly><NewHarvest /></FarmerOnly>} />
         <Route path="harvests/:id" element={<FarmerOnly><HarvestDetail /></FarmerOnly>} />
         <Route path="demands/new" element={<BuyerOnly><NewDemand /></BuyerOnly>} />
+        <Route path="nearby" element={<BuyerOnly><Nearby /></BuyerOnly>} />
         <Route path="offers" element={<Offers />} />
         <Route path="profile" element={<MyProfile />} />
         <Route path="people/:id" element={<PublicProfile />} />

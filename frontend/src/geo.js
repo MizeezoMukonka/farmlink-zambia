@@ -26,3 +26,10 @@ export function distanceText(km) {
   if (km === null || km === undefined) return null;
   return km < 5 ? "Under 5 km" : `About ${km} km`;
 }
+
+/** Plain-language reasons the browser could not give a position (keyed by GeolocationPositionError.code). */
+export const GEO_HELP = {
+  1: "Location permission was declined. That is fine: choose your province and district instead.",
+  2: "Your device could not work out its position. Choose your province and district instead.",
+  3: "Finding your position took too long. Try again, or choose your province and district instead.",
+};

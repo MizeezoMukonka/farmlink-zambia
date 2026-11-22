@@ -43,7 +43,7 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 91 tests
+python3 -m pytest -q          # API: 115 tests
 cd frontend && npm test       # web app: 12 tests
 ```
 
@@ -77,6 +77,15 @@ Privacy rules, all covered by tests:
 
 `app/geo.py` holds the district list. It has the main districts of each province with approximate
 centres (about 10 to 20 km accuracy), not all of Zambia's districts yet. Check it against the official list.
+
+## Nearby farms
+
+Buyers open **Nearby** to find farmers with produce still available, closest first. They search by
+product (partial match, for example "tomato"), choose a distance limit, and search from their saved
+location, a district they pick, or their current position (used for that search only, never saved).
+Only farmers who actually have the product appear, and only that product is listed. Quantity shown is
+what is left after confirmed orders and unanswered offers. Farmers who have not shared a location come
+last, or are left out (and counted) when a distance limit is set. Results come back 20 at a time.
 
 ## The one rule that matters
 
@@ -121,6 +130,7 @@ A processor then confirms 150 kg, leaving 100 kg that still needs a destination.
 | GET/PUT | `/profiles/me` | any | Your private profile / edit name, area, description |
 | POST/DELETE | `/profiles/me/picture` | any | Upload (JPEG, PNG, WebP, up to 2 MB) or remove your picture |
 | GET | `/profiles/{id}` | any | Someone's public profile, with approximate distance |
+| GET | `/farmers/nearby` | buyer | Farmers with available produce, closest first (`crop`, `radius_km`, `province`+`district` or `lat`+`lon`, `limit`, `offset`) |
 | GET | `/locations/areas` | anyone | Provinces and districts |
 | GET/PUT | `/locations/me` | any | Your private location (province, district, town, optional GPS) |
 
@@ -154,6 +164,8 @@ to check. Use your own photos of real farms and markets if you can.
 - The upload size limit is checked after the request reaches the app; also cap request size at the web server in production.
 - No password reset, email verification, or rate limiting on login.
 - Buyers are not verified. Decide how you will verify them before real money or produce moves.
+- No map yet (the brief lists it as optional; Leaflet with OpenStreetMap would be the way). Nearby farms is a list.
+- Nearby sorting is done in Python after loading matching harvests, fine for a pilot but move it into the database when there are thousands of farms.
 - Matching ignores location and distance, and delivery dates versus harvest dates. Distance exists on profiles but is not used by matching yet.
 - The district list is partial, and GPS is stored as plain database values (use disk encryption and database access controls in production).
 - No payments or delivery tracking. Offers record agreement only.

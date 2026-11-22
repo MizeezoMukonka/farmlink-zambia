@@ -1105,3 +1105,172 @@ h2.sect {
 .locform .meta {
   margin-bottom: 12px;
 }
+
+/* ---------- nearby farms ---------- */
+.searchcard {
+  margin-bottom: 20px;
+}
+.searchfrom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 4px 0 14px;
+}
+.pickbox {
+  display: grid;
+  gap: 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 14px;
+}
+.pickbox .hint {
+  font-size: 14px;
+  color: var(--muted);
+}
+.farmhead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.farmwho {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.farmwho h3 {
+  margin: 0 0 2px;
+  overflow-wrap: anywhere;
+}
+.farmwho h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.prodlist {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.prodlist li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+  background: var(--leaf-soft);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.prodlist li b {
+  text-transform: capitalize;
+}
+.prodlist li span {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* ---------- account menu (top right) ---------- */
+.menu-wrap {
+  position: relative;
+  margin-left: auto;
+}
+.menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.menu-btn:hover,
+.menu-btn[aria-expanded="true"] {
+  background: var(--leaf-soft);
+}
+.menu-btn svg {
+  transition: transform 0.15s;
+}
+.menu-btn svg.flip {
+  transform: rotate(180deg);
+}
+.menu-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  width: min(280px, calc(100vw - 2 * var(--gutter)));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 14px 36px rgba(10, 30, 15, 0.2);
+  padding: 8px;
+}
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 12px;
+}
+.menu-head div {
+  display: grid;
+  min-width: 0;
+}
+.menu-head b {
+  overflow-wrap: anywhere;
+}
+.menu-head div > span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.menu-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 6px 4px;
+}
+.menuitem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menuitem:hover,
+.menuitem:focus-visible {
+  background: var(--leaf-soft);
+  outline: none;
+}
+.menuitem:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--leaf);
+}
+.menuitem.active {
+  background: var(--leaf-soft);
+  color: var(--leaf-strong);
+}
+@media (max-width: 860px) {
+  /* The bottom tab bar already carries the pages on a phone. */
+  .menu-links,
+  .menu-links + .menu-sep {
+    display: none;
+  }
+  .menu-btn b {
+    display: none;
+  }
+  .menu-btn {
+    padding-right: 8px;
+  }
+}

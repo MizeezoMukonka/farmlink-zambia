@@ -270,3 +270,41 @@ class DistrictOut(BaseModel):
 class ProvinceOut(BaseModel):
     name: str
     districts: list[DistrictOut]
+
+
+# --- nearby farms -------------------------------------------------------------
+
+
+class NearbyProductOut(BaseModel):
+    crop: str
+    available_kg: int
+    asking_price_per_kg: Decimal
+    expected_date: date
+
+
+class NearbyFarmerOut(BaseModel):
+    """Public information only. No email, phone or coordinates."""
+
+    farmer_id: int
+    name: str
+    picture_url: str | None
+    location: str  # general area, for example "Chongwe"
+    province: str | None
+    district: str | None
+    verification_status: str
+    distance_km: int | None  # approximate, rounded to 5 km
+    products: list[NearbyProductOut]
+
+
+class SearchAreaOut(BaseModel):
+    province: str | None
+    district: str | None
+    source: str  # "saved", "chosen" or "device"
+
+
+class NearbyOut(BaseModel):
+    results: list[NearbyFarmerOut]
+    total: int  # farmers matching, before paging
+    unlocated_count: int  # farmers with the produce who have not shared a location and were left out by the radius
+    search_area: SearchAreaOut
+    radius_km: int | None
