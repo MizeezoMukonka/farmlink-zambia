@@ -6,6 +6,7 @@ import { AuthPage } from "./pages/Auth";
 import { BuyerHome, NewDemand } from "./pages/Buyer";
 import { EditHarvest, FarmerHome, HarvestDetail, NewHarvest } from "./pages/Farmer";
 import Landing from "./pages/Landing";
+import Enquiries from "./pages/Enquiries";
 import Marketplace, { ListingDetail } from "./pages/Marketplace";
 import Nearby from "./pages/Nearby";
 import Offers from "./pages/Offers";
@@ -53,6 +54,7 @@ export default function App() {
         <Route path="nearby" element={<BuyerOnly><Nearby /></BuyerOnly>} />
         <Route path="marketplace" element={<Marketplace />} />
         <Route path="marketplace/:id" element={<ListingDetail />} />
+        <Route path="enquiries" element={<Enquiries />} />
         <Route path="offers" element={<Offers />} />
         <Route path="profile" element={<MyProfile />} />
         <Route path="people/:id" element={<PublicProfile />} />

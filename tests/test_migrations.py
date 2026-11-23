@@ -91,3 +91,17 @@ def test_existing_database_keeps_its_data(tmp_path):
     tables = inspect(engine).get_table_names()
     assert {"profiles", "locations", "produce_images"} <= set(tables)
     _upgrade(db)  # running it again changes nothing and does not fail
+
+
+def test_enquiries_table_is_created_and_reversible(tmp_path):
+    import os
+
+    db = tmp_path / "enq.db"
+    _upgrade(db)
+    engine = create_engine(f"sqlite:///{db}")
+    cols = {c["name"] for c in inspect(engine).get_columns("enquiries")}
+    assert {"listing_id", "buyer_id", "quantity", "status", "response", "buyer_seen"} <= cols
+    env = {**os.environ, "DATABASE_URL": f"sqlite:///{db}"}
+    r = subprocess.run([sys.executable, "-m", "alembic", "downgrade", "0004"], cwd=ROOT, env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert "enquiries" not in inspect(create_engine(f"sqlite:///{db}")).get_table_names()

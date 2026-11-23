@@ -9,6 +9,7 @@ import { buyerTypeShort, CropIcon, ErrorNotice, Loading, Notice } from "../compo
 import { kg, money, priceText, qty, shortDate, STATUS_TEXT, titleCase, whenText } from "../format";
 import { sumStatuses } from "../bar";
 import { useAction, useLoad } from "../hooks";
+import EnquiryCard from "../components/EnquiryCard";
 
 /* ---------- home: everything at a glance ---------- */
 
@@ -154,13 +155,14 @@ export function NewHarvest() {
 export function EditHarvest() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const state = useLoad(() => Promise.all([api(`/harvests/${id}`), api("/offers")]), [id]);
+  const state = useLoad(() => api(`/harvests/${id}`), [id]);
   const { busy, error, run } = useAction();
 
   if (state.loading && !state.data) return <Loading text="Opening your listing" />;
   if (state.error) return <ErrorNotice error={state.error} retry={state.reload} />;
-  const [harvest, offers] = state.data;
-  const locked = offers.some((o) => o.harvest_id === harvest.id && ["pending", "accepted", "partially_accepted"].includes(o.status));
+  const harvest = state.data;
+  // Some of it is already promised to buyers (by offer or enquiry), so the product and unit are fixed.
+  const locked = harvest.available_quantity < harvest.quantity_kg;
 
   const submit = (f) =>
     run(async () => {
@@ -322,12 +324,12 @@ function Suggestion({ s, harvestId, alreadyOffered, onSent }) {
 export function HarvestDetail() {
   const { id } = useParams();
   const hid = Number(id);
-  const state = useLoad(() => Promise.all([api(`/harvests/${hid}/status`), api("/offers")]), [hid]);
+  const state = useLoad(() => Promise.all([api(`/harvests/${hid}/status`), api("/offers"), api(`/enquiries?listing_id=${hid}`)]), [hid]);
 
   if (state.loading && !state.data) return <Loading text="Loading this harvest" />;
   if (state.error) return <ErrorNotice error={state.error} retry={state.reload} />;
 
-  const [detail, allOffers] = state.data;
+  const [detail, allOffers, enquiryList] = state.data;
   const { harvest, status, market_suggestions, alternative_suggestions } = detail;
   const offers = allOffers.filter((o) => o.harvest_id === hid);
   const pendingDemandIds = new Set(offers.filter((o) => o.status === "pending").map((o) => o.demand_id));
@@ -361,6 +363,25 @@ export function HarvestDetail() {
       {harvest.description && <p className="listing-desc">{harvest.description}</p>}
 
       <PhotoManager harvest={harvest} onChanged={state.reload} />
+
+      {enquiryList.length > 0 && (
+        <>
+          <h2 className="sect">Enquiries for this listing</h2>
+          <div className="stack">
+            {enquiryList.map((e) => (
+              <EnquiryCard
+                key={e.id}
+                enquiry={e}
+                role="farmer"
+                onChanged={() => {
+                  state.reload();
+                  window.dispatchEvent(new Event("enquiries:changed"));
+                }}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
       {harvest.unit !== "kg" ? (
         <Notice kind="good" title="Listed in the marketplace">

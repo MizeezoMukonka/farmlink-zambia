@@ -52,3 +52,12 @@ export const STATUS_TEXT = {
   sold: "Sold",
   expired: "Date passed",
 };
+
+/**
+ * The server stores times in UTC but sends them without a zone marker.
+ * Treat them as UTC and show the date in the viewer's own timezone.
+ */
+export function localDay(iso) {
+  const d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}

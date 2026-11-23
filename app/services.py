@@ -15,6 +15,8 @@ from . import catalog, matching
 from .models import (
     CONFIRMED_STATUSES,
     DemandListing,
+    Enquiry,
+    EnquiryStatus,
     HarvestPlan,
     Offer,
     OfferStatus,
@@ -33,20 +35,32 @@ class DomainError(Exception):
 # --- quantity helpers ---------------------------------------------------------
 
 
-def confirmed_kg_for_harvest(db: Session, harvest_id: int) -> int:
+def _enquiry_qty(db: Session, harvest_id: int, statuses) -> int:
     return db.scalar(
+        select(func.coalesce(func.sum(Enquiry.quantity), 0)).where(
+            Enquiry.listing_id == harvest_id, Enquiry.status.in_(statuses)
+        )
+    )
+
+
+def confirmed_kg_for_harvest(db: Session, harvest_id: int) -> int:
+    """Agreed quantity: confirmed offers plus accepted or completed enquiries."""
+    offers = db.scalar(
         select(func.coalesce(func.sum(Offer.quantity_confirmed_kg), 0)).where(
             Offer.harvest_id == harvest_id, Offer.status.in_(CONFIRMED_STATUSES)
         )
     )
+    return offers + _enquiry_qty(db, harvest_id, (EnquiryStatus.ACCEPTED, EnquiryStatus.COMPLETED))
 
 
 def pending_kg_for_harvest(db: Session, harvest_id: int) -> int:
-    return db.scalar(
+    """Waiting quantity: unanswered offers plus unanswered enquiries."""
+    offers = db.scalar(
         select(func.coalesce(func.sum(Offer.quantity_offered_kg), 0)).where(
             Offer.harvest_id == harvest_id, Offer.status == OfferStatus.PENDING
         )
     )
+    return offers + _enquiry_qty(db, harvest_id, (EnquiryStatus.PENDING,))
 
 
 def confirmed_kg_for_demand(db: Session, demand_id: int) -> int:

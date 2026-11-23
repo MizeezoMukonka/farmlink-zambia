@@ -440,3 +440,63 @@ class CatalogOut(BaseModel):
     categories: list[OptionOut]
     units: list[OptionOut]
     crop_categories: dict[str, str]
+
+
+# --- purchase enquiries ----------------------------------------------------------------
+
+
+class EnquiryIn(BaseModel):
+    listing_id: int
+    quantity: int = Field(gt=0, le=1_000_000)
+    message: str = Field(default="", max_length=500)
+
+    _msg = field_validator("message")(lambda cls, v: v.strip())
+
+
+class EnquiryRespondIn(BaseModel):
+    action: Literal["accept", "reject"]
+    note: str = Field(default="", max_length=300)
+
+    _note = field_validator("note")(lambda cls, v: v.strip())
+
+
+class PartyOut(BaseModel):
+    """The public face of someone in an enquiry. Never an email, phone number or exact place."""
+
+    id: int
+    name: str
+    picture_url: str | None
+    area: str
+    buyer_type: str | None = None
+
+
+class EnquiryListingOut(BaseModel):
+    id: int
+    crop: str
+    unit: str
+    price: Decimal
+    currency: str
+    status: str
+    image_url: str | None
+
+
+class EnquiryOut(BaseModel):
+    id: int
+    status: str
+    quantity: int
+    unit: str
+    message: str
+    response: str
+    estimated_total: Decimal  # quantity x asking price; a guide only, the real price is agreed directly
+    currency: str
+    created_at: datetime
+    updated_at: datetime
+    responded_at: datetime | None
+    listing: EnquiryListingOut
+    buyer: PartyOut
+    seller: PartyOut
+    unread: bool  # True only for the buyer, while a reply has not been opened yet
+
+
+class EnquiryCountOut(BaseModel):
+    count: int

@@ -23,3 +23,17 @@ describe("priceText", () => {
     expect(priceText(0, "kg")).toBe("Price on request");
   });
 });
+
+import { localDay } from "./format";
+
+describe("localDay", () => {
+  it("reads a zone-less server time as UTC", () => {
+    // 22:30 UTC on 23 Nov is already the 24th in Zambia (UTC+2), and the 23rd in UTC
+    const out = localDay("2026-11-23T22:30:00");
+    expect(["23 Nov", "24 Nov"]).toContain(out);
+    expect(localDay("2026-11-23T22:30:00")).toBe(localDay("2026-11-23T22:30:00Z"));
+  });
+  it("keeps an explicit zone", () => {
+    expect(localDay("2026-11-23T10:00:00+00:00")).toBe(localDay("2026-11-23T10:00:00Z"));
+  });
+});

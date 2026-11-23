@@ -110,6 +110,7 @@ const STATUS = {
   partially_accepted: { label: "Part confirmed", cls: "pill-confirmed", Icon: CircleCheck },
   rejected: { label: "Declined", cls: "pill-declined", Icon: CircleX },
   cancelled: { label: "Cancelled", cls: "pill-cancelled", Icon: CircleX },
+  completed: { label: "Completed", cls: "pill-confirmed", Icon: CircleCheck },
 };
 export function StatusPill({ status }) {
   const s = STATUS[status] || STATUS.pending;

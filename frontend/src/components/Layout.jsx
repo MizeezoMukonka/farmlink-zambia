@@ -1,7 +1,7 @@
-import { ChevronDown, ClipboardList, Compass, House, LogOut, PackagePlus, Sprout, Store, Handshake, ShoppingBasket, UserRound } from "lucide-react";
+import { ChevronDown, ClipboardList, Compass, House, LogOut, PackagePlus, Sprout, Store, Handshake, MessageSquareText, ShoppingBasket, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { tokenStore } from "../api";
+import { api, tokenStore } from "../api";
 import { useAuth } from "../auth";
 import { Avatar, buyerTypeLabel } from "./Common";
 
@@ -20,6 +20,7 @@ const FARMER_NAV = [
   { to: "/app", label: "Home", Icon: House, end: true },
   { to: "/app/harvests/new", label: "Add harvest", Icon: PackagePlus },
   { to: "/app/marketplace", label: "Marketplace", Icon: ShoppingBasket },
+  { to: "/app/enquiries", label: "Enquiries", Icon: MessageSquareText },
   { to: "/app/offers", label: "Offers", Icon: Handshake },
   { to: "/app/profile", label: "Profile", Icon: UserRound },
 ];
@@ -28,21 +29,36 @@ const BUYER_NAV = [
   { to: "/app/demands/new", label: "Add demand", Icon: ClipboardList },
   { to: "/app/marketplace", label: "Marketplace", Icon: ShoppingBasket },
   { to: "/app/nearby", label: "Nearby", Icon: Compass },
+  { to: "/app/enquiries", label: "Enquiries", Icon: MessageSquareText },
   { to: "/app/offers", label: "Offers", Icon: Handshake },
   { to: "/app/profile", label: "Profile", Icon: UserRound },
 ];
 
+/** A small number on a tab. The words are for screen readers; sighted people see the number. */
+function Badge({ n, what }) {
+  if (!n) return null;
+  return (
+    <span className="badge">
+      <span aria-hidden="true">{n > 9 ? "9+" : n}</span>
+      <span className="sr-only">{`, ${n} ${what}`}</span>
+    </span>
+  );
+}
+
 function Links({ items }) {
-  return items.map(({ to, label, Icon, end }) => (
+  return items.map(({ to, label, Icon, end, badge, what }) => (
     <NavLink key={to} to={to} end={end} className={({ isActive }) => `navlink${isActive ? " active" : ""}`}>
-      <Icon size={20} aria-hidden="true" />
+      <span className="iconwrap">
+        <Icon size={20} aria-hidden="true" />
+        <Badge n={badge} what={what} />
+      </span>
       {label}
     </NavLink>
   ));
 }
 
 /** One button in the header that opens everything else: pages, profile and log out. */
-function AccountMenu({ user, items, onLogout }) {
+function AccountMenu({ user, items, onLogout, pending = 0 }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef(null);
   const button = useRef(null);
@@ -92,6 +108,7 @@ function AccountMenu({ user, items, onLogout }) {
         onClick={() => setOpen((v) => !v)}
       >
         <Avatar name={user.name} src={user.picture_url} size={34} />
+        {pending > 0 && <span className="dot-alert" aria-hidden="true" />}
         <b>{user.name}</b>
         <ChevronDown size={18} aria-hidden="true" className={open ? "flip" : ""} />
       </button>
@@ -108,10 +125,11 @@ function AccountMenu({ user, items, onLogout }) {
           <div className="menu-links">
             {items
               .filter((i) => i.to !== "/app/profile")
-              .map(({ to, label, Icon, end }) => (
+              .map(({ to, label, Icon, end, badge, what }) => (
                 <NavLink key={to} to={to} end={end} role="menuitem" className={({ isActive }) => `menuitem${isActive ? " active" : ""}`}>
                   <Icon size={20} aria-hidden="true" />
                   {label}
+                  <Badge n={badge} what={what} />
                 </NavLink>
               ))}
           </div>
@@ -130,28 +148,55 @@ function AccountMenu({ user, items, onLogout }) {
   );
 }
 
+/** New enquiries for a farmer, unread replies for a buyer. Checked on each page change and every minute. */
+function useEnquiryCount() {
+  const [n, setN] = useState(0);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    let live = true;
+    const check = () =>
+      api("/enquiries/count")
+        .then((d) => live && setN(d.count))
+        .catch(() => {});
+    check();
+    const t = setInterval(check, 60000);
+    window.addEventListener("enquiries:changed", check); // pages tell us when they read or answer one
+    return () => {
+      live = false;
+      clearInterval(t);
+      window.removeEventListener("enquiries:changed", check);
+    };
+  }, [pathname]);
+  return n;
+}
+
 export default function AppShell() {
   const { user } = useAuth();
-  const items = user.role === "farmer" ? FARMER_NAV : BUYER_NAV;
+  const base = user.role === "farmer" ? FARMER_NAV : BUYER_NAV;
+  const pending = useEnquiryCount();
+  const what = user.role === "farmer" ? "new enquiries" : "new replies";
+  const items = base.map((i) => (i.to === "/app/enquiries" ? { ...i, badge: pending, what } : i));
   // A full page load on purpose: it returns to the landing page and drops every
   // bit of the previous person's data from memory, which matters on shared phones.
   const leave = () => {
     tokenStore.clear();
     window.location.assign("/");
   };
+  const tabs = items.filter((i) => i.to !== "/app/profile");
   return (
     <>
       <header className="appbar">
         <div className="appbar-in">
           <Logo to="/app" />
-          <AccountMenu user={user} items={items} onLogout={leave} />
+          <AccountMenu user={user} items={items} onLogout={leave} pending={pending} />
         </div>
       </header>
       <main className="main">
         <Outlet />
       </main>
-      <nav className="tabbar" aria-label="Main" style={{ "--tabs": items.length }}>
-        <Links items={items} />
+      {/* Profile is in the account menu, so the bottom bar keeps room for the labels. */}
+      <nav className="tabbar" aria-label="Main" style={{ "--tabs": tabs.length }}>
+        <Links items={tabs} />
       </nav>
     </>
   );

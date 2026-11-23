@@ -43,8 +43,8 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 175 tests
-cd frontend && npm test       # web app: 16 tests
+python3 -m pytest -q          # API: 210 tests
+cd frontend && npm test       # web app: 18 tests
 ```
 
 ## Database migrations
@@ -97,7 +97,22 @@ quantity, distance, sort (newest, price, ready soonest, nearest) and paging. Sel
 picture, general area and a distance rounded to 5 km. No email, phone or coordinates.
 Product and unit are locked while buyers have offers on a listing; quantity cannot drop below what is
 already promised. Automatic matching and offers still work only for produce sold by the kilogram;
-other units are marketplace-only until purchase enquiries (next phase).
+other units are marketplace-only and use purchase enquiries instead.
+
+## Purchase enquiries
+
+On any marketplace listing, a buyer can ask to buy a quantity and add a message. This works for every
+unit, not only kilograms. The farmer sees the buyer's name, type and general area (never an email, phone
+or exact location) and accepts or declines with an optional note. An accepted enquiry can be marked
+completed; the buyer can cancel a waiting or accepted one, and the farmer can cancel an accepted one.
+
+- A waiting, accepted or completed enquiry holds its quantity, so two buyers can never take the same stock.
+  For kilogram listings this is shared with offers, so produce cannot be sold twice.
+- Rules: only buyers send; quantity within what is available and at least the minimum order; one waiting
+  enquiry per buyer per listing; at most 20 waiting per buyer; sold, reserved and past-date listings take none.
+- Only the buyer and the listing's farmer can see an enquiry. Anyone else gets "not found".
+- The Enquiries tab shows a number: new requests for farmers, unread replies for buyers.
+- The price shown is a guide (quantity x asking price). FarmLink does not take payments.
 
 ## The one rule that matters
 
@@ -148,6 +163,11 @@ A processor then confirms 150 kg, leaving 100 kg that still needs a destination.
 | POST/DELETE | `/harvests/{id}/images`, `/harvests/{id}/images/{image_id}` | farmer | Add (max 4) / remove a listing photo |
 | GET | `/marketplace/listings` | any | Browse and filter listings (`q`, `category`, `farm_province`, `farm_district`, `min_price`, `max_price`, `min_quantity`, `radius_km`, `sort`, `availability`, `limit`, `offset`) |
 | GET | `/marketplace/listings/{id}` | any | One listing with its seller |
+| POST/GET | `/enquiries` | buyer sends / either side lists (`status`, `listing_id`, `limit`, `offset`) | Purchase enquiries |
+| GET | `/enquiries/{id}` | buyer or listing's farmer | One enquiry |
+| POST | `/enquiries/{id}/respond` | farmer | `{action: accept or reject, note}` |
+| POST | `/enquiries/{id}/cancel`, `/enquiries/{id}/complete` | buyer or farmer / farmer | Cancel, or mark the sale completed |
+| GET/POST | `/enquiries/count`, `/enquiries/seen` | any / buyer | Number for the tab; mark replies as read |
 | GET | `/locations/areas` | anyone | Provinces and districts |
 | GET/PUT | `/locations/me` | any | Your private location (province, district, town, optional GPS) |
 

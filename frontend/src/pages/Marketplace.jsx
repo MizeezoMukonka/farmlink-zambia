@@ -1,11 +1,13 @@
-import { ArrowLeft, MapPin, Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, MapPin, MessageSquareText, Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, mediaUrl } from "../api";
+import { useAuth } from "../auth";
+import EnquiryCard from "../components/EnquiryCard";
 import { Avatar, ErrorNotice, Field, Loading, Notice } from "../components/Common";
 import { distanceText } from "../geo";
 import { priceText, qty, shortDate, STATUS_TEXT, whenText } from "../format";
-import { useCatalog, useLoad } from "../hooks";
+import { useAction, useCatalog, useLoad } from "../hooks";
 
 const SORTS = [
   { value: "newest", label: "Newest first" },
@@ -329,11 +331,85 @@ export function ListingDetail() {
               </div>
             </div>
           </div>
+          <EnquireBox listing={l} />
           <p className="meta">
             Contact details are kept private. FarmLink does not handle payment or delivery: agree those directly once you are in touch.
           </p>
         </div>
       </div>
     </>
+  );
+}
+
+const CLOSED_WHY = {
+  sold: "This listing has been sold.",
+  expired: "This listing is past its ready date.",
+  reserved: "This listing is fully reserved by other buyers. Check back if a sale falls through.",
+};
+
+/** Buyers ask to buy here. Farmers see a note instead, and never a form that cannot work for them. */
+function EnquireBox({ listing: l }) {
+  const { user } = useAuth();
+  const mine = useLoad(() => (user.role === "buyer" ? api(`/enquiries?listing_id=${l.id}`) : Promise.resolve([])), [l.id]);
+  const [amount, setAmount] = useState(String(l.minimum_order || 1));
+  const [message, setMessage] = useState("");
+  const { busy, error, setError, run } = useAction();
+
+  if (user.role === "farmer") {
+    return (
+      <p className="notice-line">
+        {l.seller.id === user.id ? (
+          <>
+            This is your listing. <Link to={`/app/harvests/${l.id}`}>Manage it</Link>
+          </>
+        ) : (
+          "Only buyers can send enquiries."
+        )}
+      </p>
+    );
+  }
+  if (mine.loading && !mine.data) return <Loading text="Checking your enquiries" />;
+  const waiting = (mine.data || []).find((e) => e.status === "pending");
+  if (waiting) {
+    return (
+      <div>
+        <h2 className="sect" style={{ marginTop: 16 }}>
+          Your enquiry
+        </h2>
+        <EnquiryCard enquiry={waiting} role="buyer" onChanged={mine.reload} />
+      </div>
+    );
+  }
+  if (CLOSED_WHY[l.status]) return <Notice kind="warn" title="Not taking enquiries"><p>{CLOSED_WHY[l.status]}</p></Notice>;
+
+  const send = (e) => {
+    e.preventDefault();
+    const n = Number(amount);
+    if (!Number.isInteger(n) || n < 1) return setError("Enter a whole number.");
+    run(async () => {
+      await api("/enquiries", { method: "POST", json: { listing_id: l.id, quantity: n, message } });
+      setMessage("");
+      mine.reload();
+      window.dispatchEvent(new Event("enquiries:changed"));
+    });
+  };
+
+  return (
+    <form className="card enquire" onSubmit={send}>
+      <h2 className="sect" style={{ marginTop: 0 }}>
+        <MessageSquareText size={22} className="icon" aria-hidden="true" /> Ask to buy
+      </h2>
+      <Field label={`How many ${l.unit === "head" ? "head" : l.unit === "kg" ? "kg" : `${l.unit}s`}?`} htmlFor="eqty" hint={`Up to ${qty(l.available_quantity, l.unit)}${l.minimum_order ? `, at least ${qty(l.minimum_order, l.unit)}` : ""}.`}>
+        <input id="eqty" type="number" min={l.minimum_order || 1} max={l.available_quantity} step="1" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+      </Field>
+      <Field label="Message to the farmer" htmlFor="emsg" hint={`Optional. When you need it, how you will collect it. ${message.length}/500`}>
+        <textarea id="emsg" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} />
+      </Field>
+      <ErrorNotice error={error} />
+      <button className="btn" type="submit" disabled={busy}>
+        {busy ? "Sending" : "Send enquiry"}
+      </button>
+      <p className="meta">The farmer sees your name and area, not your email. It is not a payment and nothing is bought until you both agree.</p>
+    </form>
   );
 }

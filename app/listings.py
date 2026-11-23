@@ -7,17 +7,24 @@ from datetime import date
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from .models import CONFIRMED_STATUSES, HarvestPlan, Offer, OfferStatus
+from .models import CONFIRMED_STATUSES, Enquiry, EnquiryStatus, HarvestPlan, Offer, OfferStatus
 
 
 def committed_map(db: Session) -> dict[int, tuple[int, int]]:
-    """{harvest_id: (confirmed, pending)}: quantity already agreed, and offered but unanswered."""
+    """{harvest_id: (confirmed, pending)}: quantity already agreed, and asked for or offered but unanswered."""
     confirmed = case((Offer.status.in_(CONFIRMED_STATUSES), Offer.quantity_confirmed_kg), else_=0)
     pending = case((Offer.status == OfferStatus.PENDING, Offer.quantity_offered_kg), else_=0)
     rows = db.execute(
         select(Offer.harvest_id, func.sum(confirmed), func.sum(pending)).group_by(Offer.harvest_id)
     ).all()
-    return {hid: (int(c or 0), int(p or 0)) for hid, c, p in rows}
+    out = {hid: (int(c or 0), int(p or 0)) for hid, c, p in rows}
+    # Enquiries hold quantity too: accepted or completed ones are agreed sales, pending ones are waiting.
+    agreed = case((Enquiry.status.in_((EnquiryStatus.ACCEPTED, EnquiryStatus.COMPLETED)), Enquiry.quantity), else_=0)
+    waiting = case((Enquiry.status == EnquiryStatus.PENDING, Enquiry.quantity), else_=0)
+    for hid, c, p in db.execute(select(Enquiry.listing_id, func.sum(agreed), func.sum(waiting)).group_by(Enquiry.listing_id)):
+        oc, op_ = out.get(hid, (0, 0))
+        out[hid] = (oc + int(c or 0), op_ + int(p or 0))
+    return out
 
 
 def derive_status(quantity: int, confirmed: int, pending: int, expected_date: date, today: date) -> str:

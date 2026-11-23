@@ -1307,3 +1307,27 @@ h2.sect {
 .check { display: flex; align-items: center; gap: 8px; }
 .check input { width: 20px; height: 20px; }
 .listing-desc { margin: 12px 0 16px; }
+
+/* ---------- enquiries ---------- */
+.iconwrap { position: relative; display: inline-flex; }
+.badge { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--tomato, #c0392b); color: #fff; font-size: 0.72rem; font-weight: 700; display: grid; place-items: center; }
+.menuitem .badge { position: static; margin-left: auto; }
+.menu-btn { position: relative; }
+.dot-alert { position: absolute; top: 2px; left: 28px; width: 12px; height: 12px; border-radius: 50%; background: var(--tomato, #c0392b); border: 2px solid #fff; }
+.enq-head { display: flex; gap: 12px; align-items: flex-start; }
+.enq-head .pill { margin-left: auto; flex-shrink: 0; }
+.enq-img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: #eef1e6; }
+.enq-img.nophoto { font-size: 26px; display: flex; align-items: center; justify-content: center; }
+.enq-main h3 { margin: 0; }
+.cap { text-transform: none; }
+.enq-who { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.enq-msg { margin: 12px 0 0; padding: 8px 12px; border-left: 3px solid var(--line, #ddd); background: #f6f7f1; border-radius: 0 8px 8px 0; white-space: pre-wrap; }
+.enq-msg.reply { border-left-color: var(--leaf, #2f7d3b); background: #edf6ea; }
+.enq-actions { display: grid; gap: 10px; margin-top: 12px; }
+.enq.unread { border-color: var(--leaf, #2f7d3b); box-shadow: 0 0 0 2px #cfe6c9; }
+.enquire { margin-top: 16px; display: grid; gap: 12px; }
+.notice-line { padding: 10px 12px; background: #f6f7f1; border-radius: 10px; }
+.tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+.tab { border: 1px solid var(--line, #ddd); background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer; white-space: nowrap; min-height: 44px; }
+.tab.on { background: var(--leaf, #2f7d3b); border-color: var(--leaf, #2f7d3b); color: #fff; }
+.tabn { opacity: .8; margin-left: 4px; }

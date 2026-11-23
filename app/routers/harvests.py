@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from .. import catalog, listings, media, services
 from ..database import get_db
 from ..deps import current_user
-from ..models import HarvestPlan, Offer, ProduceImage, Role, User
+from ..models import Enquiry, HarvestPlan, Offer, ProduceImage, Role, User
 from ..schemas import (
     DashboardOut,
     HarvestIn,
@@ -107,7 +107,7 @@ def update_harvest(harvest_id: int, body: HarvestUpdate, db: Session = Depends(g
     new_crop = changes.get("crop", harvest.crop)
     new_unit = changes.get("unit", harvest.unit)
     if (new_crop != harvest.crop or new_unit != harvest.unit) and promised > 0:
-        raise HTTPException(409, "This listing has offers, so its product and unit cannot change. Cancel the offers first.")
+        raise HTTPException(409, "Buyers have offers or enquiries on this listing, so its product and unit cannot change. Cancel those first.")
     if "quantity_kg" in changes and changes["quantity_kg"] < promised:
         raise HTTPException(
             422, f"You have already promised {promised} to buyers, so the quantity cannot go below that."
@@ -133,9 +133,10 @@ def delete_harvest(harvest_id: int, db: Session = Depends(get_db), user: User = 
     services.require_role(user, Role.FARMER)
     harvest = _own_harvest(db, user, harvest_id)
     if sum(listings.committed_map(db).get(harvest.id, (0, 0))) > 0:
-        raise HTTPException(409, "This listing has offers waiting or confirmed. Cancel them first, then delete it.")
+        raise HTTPException(409, "This listing has offers or enquiries that are waiting or agreed. Cancel them first, then delete it.")
     names = [img.filename for img in harvest.images]
     db.execute(delete(Offer).where(Offer.harvest_id == harvest.id))  # only rejected or cancelled ones remain
+    db.execute(delete(Enquiry).where(Enquiry.listing_id == harvest.id))  # likewise: live ones block deleting
     db.delete(harvest)
     db.commit()
     for name in names:

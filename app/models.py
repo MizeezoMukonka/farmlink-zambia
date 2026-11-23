@@ -33,6 +33,14 @@ class OfferStatus(str, enum.Enum):
     CANCELLED = "cancelled"
 
 
+class EnquiryStatus(str, enum.Enum):
+    PENDING = "pending"  # buyer asked, farmer has not answered
+    ACCEPTED = "accepted"  # farmer agreed to sell; the quantity is held for the buyer
+    REJECTED = "rejected"
+    CANCELLED = "cancelled"
+    COMPLETED = "completed"  # farmer marked the sale as done
+
+
 # Statuses whose quantity counts as a confirmed destination.
 CONFIRMED_STATUSES = (OfferStatus.ACCEPTED, OfferStatus.PARTIALLY_ACCEPTED)
 
@@ -173,3 +181,29 @@ class Offer(Base):
 
     harvest: Mapped[HarvestPlan] = relationship()
     demand: Mapped[DemandListing] = relationship()
+
+
+class Enquiry(Base):
+    """A buyer asking a farmer to sell some of a marketplace listing. Works for every unit."""
+
+    __tablename__ = "enquiries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    listing_id: Mapped[int] = mapped_column(ForeignKey("harvest_plans.id"), index=True)
+    buyer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    quantity: Mapped[int] = mapped_column(Integer)  # in the listing's unit
+    message: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    status: Mapped[EnquiryStatus] = mapped_column(_enum(EnquiryStatus), default=EnquiryStatus.PENDING)
+    response: Mapped[str] = mapped_column(String(300), default="", server_default="")  # the farmer's note
+    # False after the farmer answers or cancels, until the buyer opens their enquiries.
+    buyer_seen: Mapped[bool] = mapped_column(default=True, server_default="1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    listing: Mapped[HarvestPlan] = relationship()
+    buyer: Mapped[User] = relationship()
+
+
+# Enquiry statuses that hold quantity back from other buyers.
+ENQUIRY_HELD = (EnquiryStatus.PENDING, EnquiryStatus.ACCEPTED, EnquiryStatus.COMPLETED)
