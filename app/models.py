@@ -113,7 +113,34 @@ class HarvestPlan(Base):
     location: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
+    # Marketplace details. quantity_kg and asking_price_per_kg are in `unit` (kg unless stated).
+    category: Mapped[str] = mapped_column(String(30), default="other", server_default="other")
+    unit: Mapped[str] = mapped_column(String(10), default="kg", server_default="kg")
+    minimum_order: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    description: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    quality: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    currency: Mapped[str] = mapped_column(String(3), default="ZMW", server_default="ZMW")
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now, nullable=True)
+
     farmer: Mapped[User] = relationship()
+    images: Mapped[list["ProduceImage"]] = relationship(
+        cascade="all, delete-orphan", order_by="ProduceImage.id", lazy="selectin"
+    )
+
+
+class ProduceImage(Base):
+    """A photo of a listing. `filename` is a random name we generated, never the uploaded one."""
+
+    __tablename__ = "produce_images"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    harvest_id: Mapped[int] = mapped_column(ForeignKey("harvest_plans.id", ondelete="CASCADE"), index=True)
+    filename: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    @property
+    def url(self) -> str:
+        return f"/media/produce/{self.filename}"
 
 
 class DemandListing(Base):

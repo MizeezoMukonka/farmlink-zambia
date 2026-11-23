@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { api } from "./api";
 
 /** Load data when the page opens, and again whenever reload() is called. */
 export function useLoad(loader, deps = []) {
@@ -40,4 +41,24 @@ export function useAction() {
   }, []);
 
   return { busy, error, setError, run };
+}
+
+let catalogPromise = null;
+/** Categories and units rarely change, so they are fetched once per page load. */
+export function useCatalog() {
+  const [catalog, setCatalog] = useState(null);
+  useEffect(() => {
+    if (!catalogPromise) {
+      catalogPromise = api("/catalog").catch((e) => {
+        catalogPromise = null;
+        throw e;
+      });
+    }
+    let live = true;
+    catalogPromise.then((c) => live && setCatalog(c)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return catalog;
 }

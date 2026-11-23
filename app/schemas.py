@@ -4,8 +4,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
+from . import catalog
 from .matching import ALL_BUYER_TYPES
 
 BuyerType = Literal["trader", "restaurant", "retailer", "institution", "processor", "food_recovery"]
@@ -60,11 +61,76 @@ class _CropMixin(BaseModel):
         return _clean(v).lower()
 
 
+def _check_category(v: str | None) -> str | None:
+    if v is not None and v not in catalog.CATEGORIES:
+        raise ValueError("Please choose a category from the list.")
+    return v
+
+
+def _check_unit(v: str | None) -> str | None:
+    if v is not None and v not in catalog.UNITS:
+        raise ValueError("Please choose a unit from the list.")
+    return v
+
+
 class HarvestIn(_CropMixin):
-    quantity_kg: int = Field(gt=0, le=1_000_000)
+    quantity_kg: int = Field(gt=0, le=1_000_000)  # in `unit`; the name is kept for compatibility
     expected_date: date
-    asking_price_per_kg: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
+    asking_price_per_kg: Decimal = Field(ge=0, max_digits=10, decimal_places=2)  # per `unit`
     location: str = Field(min_length=1, max_length=120)
+    category: str | None = None  # guessed from the crop when left out
+    unit: str = "kg"
+    minimum_order: int | None = Field(default=None, gt=0, le=1_000_000)
+    description: str = Field(default="", max_length=500)
+    quality: str = Field(default="", max_length=120)
+
+    _cat = field_validator("category")(lambda cls, v: _check_category(v))
+    _unit = field_validator("unit")(lambda cls, v: _check_unit(v))
+
+    @field_validator("description", "quality")
+    @classmethod
+    def tidy_text(cls, v: str) -> str:
+        return v.strip()
+
+    @model_validator(mode="after")
+    def minimum_fits(self):
+        if self.minimum_order is not None and self.minimum_order > self.quantity_kg:
+            raise ValueError("The minimum order cannot be more than the quantity you have.")
+        return self
+
+
+class HarvestUpdate(BaseModel):
+    """Everything optional: send only what changes."""
+
+    crop: str | None = Field(default=None, min_length=1, max_length=60)
+    quantity_kg: int | None = Field(default=None, gt=0, le=1_000_000)
+    expected_date: date | None = None
+    asking_price_per_kg: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    location: str | None = Field(default=None, min_length=1, max_length=120)
+    category: str | None = None
+    unit: str | None = None
+    minimum_order: int | None = Field(default=None, gt=0, le=1_000_000)
+    description: str | None = Field(default=None, max_length=500)
+    quality: str | None = Field(default=None, max_length=120)
+
+    _cat = field_validator("category")(lambda cls, v: _check_category(v))
+    _unit = field_validator("unit")(lambda cls, v: _check_unit(v))
+
+    @field_validator("crop")
+    @classmethod
+    def normalise_crop(cls, v: str | None) -> str | None:
+        return None if v is None else _clean(v).lower()
+
+    @field_validator("description", "quality")
+    @classmethod
+    def tidy_text(cls, v: str | None) -> str | None:
+        return None if v is None else v.strip()
+
+
+class ImageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    url: str
 
 
 class HarvestOut(BaseModel):
@@ -75,6 +141,17 @@ class HarvestOut(BaseModel):
     expected_date: date
     asking_price_per_kg: Decimal
     location: str
+    category: str = "other"
+    unit: str = "kg"
+    minimum_order: int | None = None
+    description: str = ""
+    quality: str = ""
+    currency: str = "ZMW"
+    status: str = "available"  # worked out from the numbers, see listings.derive_status
+    available_quantity: int | None = None
+    images: list[ImageOut] = []
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 class DemandIn(_CropMixin):
@@ -277,7 +354,8 @@ class ProvinceOut(BaseModel):
 
 class NearbyProductOut(BaseModel):
     crop: str
-    available_kg: int
+    available_kg: int  # in `unit`
+    unit: str = "kg"
     asking_price_per_kg: Decimal
     expected_date: date
 
@@ -308,3 +386,57 @@ class NearbyOut(BaseModel):
     unlocated_count: int  # farmers with the produce who have not shared a location and were left out by the radius
     search_area: SearchAreaOut
     radius_km: int | None
+
+
+# --- marketplace --------------------------------------------------------------
+
+
+class SellerOut(BaseModel):
+    """The public face of the farmer on a listing."""
+
+    id: int
+    name: str
+    picture_url: str | None
+    location: str
+    province: str | None
+    district: str | None
+    verification_status: str
+
+
+class MarketListingOut(BaseModel):
+    id: int
+    crop: str
+    category: str
+    description: str
+    quality: str
+    quantity: int
+    available_quantity: int
+    unit: str
+    price: Decimal  # per unit
+    currency: str
+    minimum_order: int | None
+    expected_date: date
+    status: str
+    images: list[ImageOut]
+    created_at: datetime | None
+    updated_at: datetime | None
+    seller: SellerOut
+    distance_km: int | None  # approximate, rounded to 5 km; None when either place is unknown
+
+
+class MarketPageOut(BaseModel):
+    results: list[MarketListingOut]
+    total: int
+    search_area: SearchAreaOut | None = None
+
+
+class OptionOut(BaseModel):
+    value: str
+    label: str
+
+
+class CatalogOut(BaseModel):
+    currency: str
+    categories: list[OptionOut]
+    units: list[OptionOut]
+    crop_categories: dict[str, str]

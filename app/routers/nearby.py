@@ -1,21 +1,23 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import case, func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import geo
+from .. import geo, listings
 from ..database import get_db
 from ..deps import current_user
-from ..models import CONFIRMED_STATUSES, HarvestPlan, Offer, OfferStatus, Role, User
+from ..models import HarvestPlan, Role, User
 from ..schemas import NearbyFarmerOut, NearbyOut, NearbyProductOut, SearchAreaOut
 from ..services import DomainError, require_role
 
 router = APIRouter(tags=["nearby"])
 
 
-def _search_origin(buyer: User, province, district, lat, lon):
-    """Where to measure from, and a description of it. Returns (point, area)."""
+def search_origin(user: User, province, district, lat, lon, required: bool = True):
+    """Where to measure from, and a description of it. Returns (point, area).
+
+    With required=False and nothing to go on, returns (None, None) instead of refusing."""
     if lat is not None or lon is not None:
         if lat is None or lon is None:
             raise DomainError(422, "Send both latitude and longitude, or neither.")
@@ -28,8 +30,10 @@ def _search_origin(buyer: User, province, district, lat, lon):
         if province not in geo.provinces() or district not in geo.districts(province or ""):
             raise DomainError(422, "Please choose a province and a district from the list.")
         return geo.district_centre(province, district), SearchAreaOut(province=province, district=district, source="chosen")
-    place = buyer.place
+    place = user.place
     if place is None:
+        if not required:
+            return None, None
         raise DomainError(422, "Choose where to search from, or save your location on your profile.")
     point = geo.public_point(place.province, place.district, place.latitude, place.longitude)
     return point, SearchAreaOut(province=place.province, district=place.district, source="saved")
@@ -54,23 +58,9 @@ def nearby_farmers(
     Distances are approximate (see geo.py); exact positions are never returned.
     """
     require_role(buyer, Role.BUYER)
-    origin, area = _search_origin(buyer, province, district, lat, lon)
+    origin, area = search_origin(buyer, province, district, lat, lon)
 
-    # Kilograms already promised on each harvest: confirmed amounts plus unanswered offers.
-    committed = dict(
-        db.execute(
-            select(
-                Offer.harvest_id,
-                func.sum(
-                    case(
-                        (Offer.status.in_(CONFIRMED_STATUSES), Offer.quantity_confirmed_kg),
-                        (Offer.status == OfferStatus.PENDING, Offer.quantity_offered_kg),
-                        else_=0,
-                    )
-                ),
-            ).group_by(Offer.harvest_id)
-        ).all()
-    )
+    committed = listings.committed_map(db)
 
     query = select(HarvestPlan).where(HarvestPlan.expected_date >= date.today())
     term = " ".join((crop or "").split()).lower()
@@ -81,7 +71,8 @@ def nearby_farmers(
     by_farmer: dict[int, list[NearbyProductOut]] = {}
     farmers: dict[int, User] = {}
     for h in harvests:
-        available = h.quantity_kg - int(committed.get(h.id) or 0)
+        confirmed, pending = committed.get(h.id, (0, 0))
+        available = h.quantity_kg - confirmed - pending
         if available <= 0:
             continue
         farmers[h.farmer_id] = h.farmer
@@ -89,6 +80,7 @@ def nearby_farmers(
             NearbyProductOut(
                 crop=h.crop,
                 available_kg=available,
+                unit=h.unit,
                 asking_price_per_kg=h.asking_price_per_kg,
                 expected_date=h.expected_date,
             )

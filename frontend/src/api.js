@@ -46,6 +46,10 @@ const FIELD_NAMES = {
   buyer_type: "Buyer type",
   description: "About you",
   file: "Picture",
+  category: "Category",
+  unit: "Unit",
+  minimum_order: "Minimum order",
+  quality: "Quality",
 };
 
 function friendlyMessage(msg) {

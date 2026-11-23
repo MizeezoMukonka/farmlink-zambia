@@ -1,0 +1,339 @@
+import { ArrowLeft, MapPin, Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api, mediaUrl } from "../api";
+import { Avatar, ErrorNotice, Field, Loading, Notice } from "../components/Common";
+import { distanceText } from "../geo";
+import { priceText, qty, shortDate, STATUS_TEXT, whenText } from "../format";
+import { useCatalog, useLoad } from "../hooks";
+
+const SORTS = [
+  { value: "newest", label: "Newest first" },
+  { value: "price_low", label: "Price: low to high" },
+  { value: "price_high", label: "Price: high to low" },
+  { value: "ready_soon", label: "Ready soonest" },
+  { value: "nearest", label: "Nearest first" },
+];
+const RADII = ["", "25", "50", "100", "200"];
+const BLANK = { q: "", category: "", farm_province: "", min_price: "", max_price: "", min_quantity: "", radius_km: "", sort: "newest", availability: "available" };
+
+function toParams(c, offset) {
+  const q = new URLSearchParams({ limit: "12", offset: String(offset) });
+  Object.entries(c).forEach(([k, v]) => {
+    if (String(v).trim() !== "") q.set(k, String(v).trim());
+  });
+  return q;
+}
+
+export default function Marketplace() {
+  const catalog = useCatalog();
+  const areas = useLoad(() => api("/locations/areas"));
+  const [form, setForm] = useState(BLANK);
+  const [criteria, setCriteria] = useState(BLANK);
+  const [showFilters, setShowFilters] = useState(false);
+  const [st, setSt] = useState({ results: [], total: 0, area: null, loading: true, more: false, error: "" });
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  useEffect(() => {
+    let stale = false;
+    setSt((s) => ({ ...s, loading: true, error: "" }));
+    api(`/marketplace/listings?${toParams(criteria, 0)}`)
+      .then((d) => !stale && setSt({ results: d.results, total: d.total, area: d.search_area, loading: false, more: false, error: "" }))
+      .catch((e) => !stale && setSt({ results: [], total: 0, area: null, loading: false, more: false, error: e.message }));
+    return () => {
+      stale = true;
+    };
+  }, [criteria]);
+
+  const more = useCallback(async () => {
+    setSt((s) => ({ ...s, more: true }));
+    try {
+      const d = await api(`/marketplace/listings?${toParams(criteria, st.results.length)}`);
+      setSt((s) => ({ ...s, results: [...s.results, ...d.results], more: false }));
+    } catch (e) {
+      setSt((s) => ({ ...s, more: false, error: e.message }));
+    }
+  }, [criteria, st.results.length]);
+
+  const submit = (e) => {
+    e.preventDefault();
+    setCriteria(form);
+  };
+  const reset = () => {
+    setForm(BLANK);
+    setCriteria(BLANK);
+  };
+  const needsPlace = (form.radius_km || form.sort === "nearest") && st.error.includes("location");
+
+  return (
+    <>
+      <div className="pagehead">
+        <div>
+          <h1>Marketplace</h1>
+          <p>Fresh produce from farmers across Zambia.</p>
+        </div>
+      </div>
+
+      <form className="card searchcard" onSubmit={submit} role="search">
+        <div className="field-row">
+          <Field label="Search produce" htmlFor="mq">
+            <input id="mq" value={form.q} onChange={set("q")} maxLength={60} placeholder="tomatoes, goats, beans" />
+          </Field>
+          <Field label="Sort by" htmlFor="msort">
+            <select id="msort" value={form.sort} onChange={set("sort")}>
+              {SORTS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        <button type="button" className="linklike" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}>
+          <SlidersHorizontal size={16} aria-hidden="true" /> {showFilters ? "Hide filters" : "More filters"}
+        </button>
+
+        {showFilters && (
+          <div className="pickbox">
+            <div className="field-row">
+              <Field label="Category" htmlFor="mcat">
+                <select id="mcat" value={form.category} onChange={set("category")}>
+                  <option value="">All categories</option>
+                  {(catalog?.categories || []).map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Farm province" htmlFor="mprov">
+                <select id="mprov" value={form.farm_province} onChange={set("farm_province")}>
+                  <option value="">Any province</option>
+                  {(areas.data || []).map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <div className="field-row">
+              <Field label="Lowest price (K)" htmlFor="mmin">
+                <input id="mmin" type="number" min="0" step="0.5" inputMode="decimal" value={form.min_price} onChange={set("min_price")} />
+              </Field>
+              <Field label="Highest price (K)" htmlFor="mmax">
+                <input id="mmax" type="number" min="0" step="0.5" inputMode="decimal" value={form.max_price} onChange={set("max_price")} />
+              </Field>
+            </div>
+            <div className="field-row">
+              <Field label="At least this many available" htmlFor="mqty">
+                <input id="mqty" type="number" min="1" inputMode="numeric" value={form.min_quantity} onChange={set("min_quantity")} />
+              </Field>
+              <Field label="Within" htmlFor="mrad" hint="Uses the location saved on your profile.">
+                <select id="mrad" value={form.radius_km} onChange={set("radius_km")}>
+                  {RADII.map((r) => (
+                    <option key={r} value={r}>
+                      {r ? `${r} km` : "Any distance"}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={form.availability === "all"}
+                onChange={(e) => setForm((f) => ({ ...f, availability: e.target.checked ? "all" : "available" }))}
+              />
+              Also show sold, reserved and past-date listings
+            </label>
+          </div>
+        )}
+
+        <div className="cta">
+          <button className="btn" type="submit" disabled={st.loading}>
+            <Search size={20} aria-hidden="true" /> {st.loading ? "Searching" : "Search"}
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={reset}>
+            Clear
+          </button>
+        </div>
+      </form>
+
+      {needsPlace ? (
+        <Notice kind="warn" title="Set your location first">
+          <p>
+            Distance search needs a starting point. <Link to="/app/profile">Save your location on your profile</Link>, or
+            choose another sort.
+          </p>
+        </Notice>
+      ) : (
+        <ErrorNotice error={st.error} />
+      )}
+
+      {st.loading && st.results.length === 0 && !st.error && <Loading text="Looking for produce" />}
+
+      {!st.loading && !st.error && (
+        <>
+          <p className="meta" role="status">
+            {st.total === 0 ? "Nothing matches." : `${st.total} ${st.total === 1 ? "listing" : "listings"}`}
+            {st.area?.district ? ` · distances from ${st.area.district}` : ""}
+          </p>
+          {st.total === 0 && (
+            <div className="empty">
+              <h3>No produce found</h3>
+              <p>Try fewer filters, or check again later as farmers add listings.</p>
+            </div>
+          )}
+          <div className="mgrid">
+            {st.results.map((l) => (
+              <ListingCard key={l.id} l={l} />
+            ))}
+          </div>
+          {st.results.length < st.total && (
+            <button type="button" className="btn btn-quiet" onClick={more} disabled={st.more} style={{ marginTop: 16 }}>
+              {st.more ? "Loading" : `Show more (${st.total - st.results.length} left)`}
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function Cover({ l }) {
+  const img = l.images[0];
+  return img ? (
+    <img className="cover" src={mediaUrl(img.url)} alt={`${l.crop} from ${l.seller.name}`} loading="lazy" />
+  ) : (
+    <div className="cover nophoto" aria-hidden="true">
+      {l.crop.slice(0, 1).toUpperCase()}
+    </div>
+  );
+}
+
+function ListingCard({ l }) {
+  const where = l.seller.district ? `${l.seller.district}, ${l.seller.province}` : l.seller.location;
+  return (
+    <Link to={`/app/marketplace/${l.id}`} className="mcard" aria-label={`${l.crop}, ${qty(l.available_quantity, l.unit)} from ${l.seller.name}`}>
+      <Cover l={l} />
+      <div className="mbody">
+        <div className="mtop">
+          <h3>{l.crop}</h3>
+          <span className={`lstatus st-${l.status}`}>{STATUS_TEXT[l.status]}</span>
+        </div>
+        <div className="mprice">{priceText(l.price, l.unit, l.currency)}</div>
+        <div className="meta">
+          {qty(l.available_quantity, l.unit)} available
+          {l.minimum_order ? ` · min ${qty(l.minimum_order, l.unit)}` : ""}
+        </div>
+        <div className="meta">
+          <MapPin size={14} className="icon" aria-hidden="true" /> {where}
+          {l.distance_km !== null && ` · ${distanceText(l.distance_km)} away`}
+        </div>
+        <div className="meta">
+          {l.seller.name}
+          {l.seller.verification_status === "verified" && (
+            <span className="verified">
+              {" · "}
+              <ShieldCheck size={14} aria-hidden="true" /> Verified
+            </span>
+          )}
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export function ListingDetail() {
+  const { id } = useParams();
+  const state = useLoad(() => api(`/marketplace/listings/${id}`), [id]);
+  const [photo, setPhoto] = useState(0);
+
+  if (state.loading && !state.data) return <Loading text="Opening listing" />;
+  if (state.error) return <ErrorNotice error={state.error} retry={state.reload} />;
+  const l = state.data;
+  const shown = l.images[photo] || l.images[0];
+  const where = l.seller.district ? `${l.seller.district}, ${l.seller.province} Province` : l.seller.location;
+
+  return (
+    <>
+      <Link to="/app/marketplace" className="back">
+        <ArrowLeft size={18} aria-hidden="true" /> Marketplace
+      </Link>
+      <div className="detail-grid">
+        <div>
+          {shown ? (
+            <img className="bigphoto" src={mediaUrl(shown.url)} alt={`${l.crop}, photo ${photo + 1}`} />
+          ) : (
+            <div className="bigphoto nophoto" aria-hidden="true">
+              {l.crop.slice(0, 1).toUpperCase()}
+            </div>
+          )}
+          {l.images.length > 1 && (
+            <ul className="thumbs">
+              {l.images.map((img, i) => (
+                <li key={img.id}>
+                  <button type="button" className={i === photo ? "on" : ""} onClick={() => setPhoto(i)} aria-label={`Show photo ${i + 1}`} aria-pressed={i === photo}>
+                    <img src={mediaUrl(img.url)} alt="" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div>
+          <h1 style={{ textTransform: "capitalize" }}>{l.crop}</h1>
+          <p className="mprice big">{priceText(l.price, l.unit, l.currency)}</p>
+          <p>
+            <span className={`lstatus st-${l.status}`}>{STATUS_TEXT[l.status]}</span>
+          </p>
+          <dl className="facts">
+            <dt>Available</dt>
+            <dd>
+              {qty(l.available_quantity, l.unit)} of {qty(l.quantity, l.unit)}
+            </dd>
+            {l.minimum_order && (
+              <>
+                <dt>Minimum order</dt>
+                <dd>{qty(l.minimum_order, l.unit)}</dd>
+              </>
+            )}
+            <dt>Ready</dt>
+            <dd>
+              {whenText(l.expected_date)} ({shortDate(l.expected_date)})
+            </dd>
+            {l.quality && (
+              <>
+                <dt>Quality</dt>
+                <dd>{l.quality}</dd>
+              </>
+            )}
+            <dt>Farm area</dt>
+            <dd>
+              {where}
+              {l.distance_km !== null && ` · about ${distanceText(l.distance_km)} from you`}
+            </dd>
+          </dl>
+          {l.description && <p className="listing-desc">{l.description}</p>}
+
+          <div className="card seller">
+            <Avatar name={l.seller.name} src={l.seller.picture_url} size={52} />
+            <div>
+              <b>
+                <Link to={`/app/people/${l.seller.id}`}>{l.seller.name}</Link>
+              </b>
+              <div className="meta">
+                {l.seller.verification_status === "verified" ? "Verified farmer" : "Not yet verified"}
+              </div>
+            </div>
+          </div>
+          <p className="meta">
+            Contact details are kept private. FarmLink does not handle payment or delivery: agree those directly once you are in touch.
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}

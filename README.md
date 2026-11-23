@@ -43,8 +43,8 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 115 tests
-cd frontend && npm test       # web app: 12 tests
+python3 -m pytest -q          # API: 175 tests
+cd frontend && npm test       # web app: 16 tests
 ```
 
 ## Database migrations
@@ -86,6 +86,18 @@ location, a district they pick, or their current position (used for that search 
 Only farmers who actually have the product appear, and only that product is listed. Quantity shown is
 what is left after confirmed orders and unanswered offers. Farmers who have not shared a location come
 last, or are left out (and counted) when a distance limit is set. Results come back 20 at a time.
+
+## Produce marketplace
+
+Farmers add listings with a category, unit (kg, bag, crate or head), price in ZMW, minimum order,
+quality, description and up to four photos, and can edit or delete them. A listing's status is worked
+out from the numbers, never stored: *available*, *partly promised*, *reserved*, *sold* or *date passed*.
+Buyers (and farmers) browse **Marketplace**: search, category, farm province, price range, minimum
+quantity, distance, sort (newest, price, ready soonest, nearest) and paging. Sellers show only their name,
+picture, general area and a distance rounded to 5 km. No email, phone or coordinates.
+Product and unit are locked while buyers have offers on a listing; quantity cannot drop below what is
+already promised. Automatic matching and offers still work only for produce sold by the kilogram;
+other units are marketplace-only until purchase enquiries (next phase).
 
 ## The one rule that matters
 
@@ -131,6 +143,11 @@ A processor then confirms 150 kg, leaving 100 kg that still needs a destination.
 | POST/DELETE | `/profiles/me/picture` | any | Upload (JPEG, PNG, WebP, up to 2 MB) or remove your picture |
 | GET | `/profiles/{id}` | any | Someone's public profile, with approximate distance |
 | GET | `/farmers/nearby` | buyer | Farmers with available produce, closest first (`crop`, `radius_km`, `province`+`district` or `lat`+`lon`, `limit`, `offset`) |
+| GET | `/catalog` | anyone | Categories, units, currency |
+| GET/PUT/DELETE | `/harvests/{id}` | farmer | Read, edit, delete your listing |
+| POST/DELETE | `/harvests/{id}/images`, `/harvests/{id}/images/{image_id}` | farmer | Add (max 4) / remove a listing photo |
+| GET | `/marketplace/listings` | any | Browse and filter listings (`q`, `category`, `farm_province`, `farm_district`, `min_price`, `max_price`, `min_quantity`, `radius_km`, `sort`, `availability`, `limit`, `offset`) |
+| GET | `/marketplace/listings/{id}` | any | One listing with its seller |
 | GET | `/locations/areas` | anyone | Provinces and districts |
 | GET/PUT | `/locations/me` | any | Your private location (province, district, town, optional GPS) |
 

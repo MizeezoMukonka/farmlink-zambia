@@ -29,3 +29,26 @@ export function todayISO(now = new Date()) {
 }
 
 export const titleCase = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+const UNIT_WORDS = { kg: ["kg", "kg"], bag: ["bag", "bags"], crate: ["crate", "crates"], head: ["head", "head"] };
+
+/** "500 kg", "12 head", "1 bag", "3 bags". */
+export function qty(n, unit = "kg") {
+  const [one, many] = UNIT_WORDS[unit] || [unit, unit];
+  return `${num(n)} ${Number(n) === 1 ? one : many}`;
+}
+
+/** "K18 per kg", or a note when no price was set. */
+export function priceText(price, unit = "kg", currency = "ZMW") {
+  if (!(Number(price) > 0)) return "Price on request";
+  const sign = currency === "ZMW" ? "K" : `${currency} `;
+  return `${sign}${num(price)} per ${unit}`;
+}
+
+export const STATUS_TEXT = {
+  available: "Available",
+  partially_available: "Partly promised",
+  reserved: "Reserved",
+  sold: "Sold",
+  expired: "Date passed",
+};

@@ -1,11 +1,12 @@
-import { ArrowLeft, ChevronRight, MapPin, PackagePlus, Scale, Send, TriangleAlert, CircleCheck, Recycle } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, ChevronRight, ImagePlus, MapPin, PackagePlus, Pencil, Scale, Send, Trash2, TriangleAlert, CircleCheck, Recycle, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api } from "../api";
+import { api, mediaUrl } from "../api";
+import ListingForm, { toBody, toForm } from "../components/ListingForm";
 import HarvestBar from "../components/HarvestBar";
 import OfferCard from "../components/OfferCard";
-import { buyerTypeShort, CROPS, CropIcon, ErrorNotice, Field, Loading, Notice, PLACES } from "../components/Common";
-import { kg, money, shortDate, titleCase, todayISO, whenText } from "../format";
+import { buyerTypeShort, CropIcon, ErrorNotice, Loading, Notice } from "../components/Common";
+import { kg, money, priceText, qty, shortDate, STATUS_TEXT, titleCase, whenText } from "../format";
 import { sumStatuses } from "../bar";
 import { useAction, useLoad } from "../hooks";
 
@@ -82,17 +83,26 @@ export function FarmerHome() {
                     <CropIcon crop={harvest.crop} />
                     <div>
                       <h3>
-                        {kg(harvest.quantity_kg)} {harvest.crop}
+                        {qty(harvest.quantity_kg, harvest.unit)} {harvest.crop}
                       </h3>
                       <div className="meta">
                         {harvest.location}, {whenText(harvest.expected_date)} ({shortDate(harvest.expected_date)})
+                        {" · "}
+                        <span className={`lstatus st-${harvest.status}`}>{STATUS_TEXT[harvest.status]}</span>
                       </div>
                     </div>
                     <div className="end">
                       <ChevronRight size={22} aria-hidden="true" />
                     </div>
                   </div>
+                  {harvest.unit === "kg" ? (
                   <HarvestBar status={status} small legend={false} />
+                  ) : null}
+                  {harvest.unit !== "kg" ? (
+                    <p className="meta" style={{ marginTop: 8 }}>
+                      {qty(harvest.available_quantity, harvest.unit)} still available. Buyers contact you from the marketplace.
+                    </p>
+                  ) : (
                   <p className="meta" style={{ marginTop: 8, color: "var(--muted)" }}>
                     {status.confirmed_kg > 0 ? `${kg(status.confirmed_kg)} confirmed. ` : ""}
                     {status.unplaced_kg > 0 ? (
@@ -103,6 +113,7 @@ export function FarmerHome() {
                       "Everything is confirmed."
                     )}
                   </p>
+                  )}
                 </article>
               </Link>
             ))}
@@ -113,30 +124,16 @@ export function FarmerHome() {
   );
 }
 
-/* ---------- add a harvest ---------- */
+/* ---------- add and edit a listing ---------- */
 
 export function NewHarvest() {
   const navigate = useNavigate();
   const { busy, error, run } = useAction();
-  const [f, setF] = useState({ crop: "tomatoes", quantity_kg: "", expected_date: "", asking_price_per_kg: "", location: "Chongwe" });
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-
-  const submit = (e) => {
-    e.preventDefault();
+  const submit = (f) =>
     run(async () => {
-      const created = await api("/harvests", {
-        method: "POST",
-        json: {
-          crop: f.crop,
-          quantity_kg: Number(f.quantity_kg),
-          expected_date: f.expected_date,
-          asking_price_per_kg: f.asking_price_per_kg === "" ? "0" : f.asking_price_per_kg,
-          location: f.location,
-        },
-      });
+      const created = await api("/harvests", { method: "POST", json: toBody(f) });
       navigate(`/app/harvests/${created.id}`);
     });
-  };
 
   return (
     <div className="formcard">
@@ -146,45 +143,126 @@ export function NewHarvest() {
       <div className="pagehead">
         <div>
           <h1>Add a harvest</h1>
-          <p>What will you have ready, and when?</p>
+          <p>What will you have ready, and when? You can add photos on the next page.</p>
         </div>
       </div>
-      <form onSubmit={submit}>
-        <Field label="Crop" htmlFor="crop" hint="Pick one or type your own.">
-          <input id="crop" list="crops" value={f.crop} onChange={set("crop")} required maxLength={60} />
-          <datalist id="crops">
-            {CROPS.map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-        </Field>
-        <div className="field-row">
-          <Field label="How many kilograms?" htmlFor="qty">
-            <input id="qty" type="number" min="1" step="1" inputMode="numeric" value={f.quantity_kg} onChange={set("quantity_kg")} required placeholder="500" />
-          </Field>
-          <Field label="Price you want (K per kg)" htmlFor="price">
-            <input id="price" type="number" min="0" step="0.5" inputMode="decimal" value={f.asking_price_per_kg} onChange={set("asking_price_per_kg")} placeholder="18" />
-          </Field>
+      <ListingForm submitLabel="Save and find buyers" busy={busy} error={error} onSubmit={submit} />
+    </div>
+  );
+}
+
+export function EditHarvest() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const state = useLoad(() => Promise.all([api(`/harvests/${id}`), api("/offers")]), [id]);
+  const { busy, error, run } = useAction();
+
+  if (state.loading && !state.data) return <Loading text="Opening your listing" />;
+  if (state.error) return <ErrorNotice error={state.error} retry={state.reload} />;
+  const [harvest, offers] = state.data;
+  const locked = offers.some((o) => o.harvest_id === harvest.id && ["pending", "accepted", "partially_accepted"].includes(o.status));
+
+  const submit = (f) =>
+    run(async () => {
+      await api(`/harvests/${harvest.id}`, { method: "PUT", json: toBody(f, { editing: true }) });
+      navigate(`/app/harvests/${harvest.id}`);
+    });
+
+  return (
+    <div className="formcard">
+      <Link to={`/app/harvests/${harvest.id}`} className="back">
+        <ArrowLeft size={18} aria-hidden="true" /> Back
+      </Link>
+      <div className="pagehead">
+        <div>
+          <h1>Edit listing</h1>
+          <p>Changes show to buyers straight away.</p>
         </div>
-        <div className="field-row">
-          <Field label="Ready on" htmlFor="date">
-            <input id="date" type="date" min={todayISO()} value={f.expected_date} onChange={set("expected_date")} required />
-          </Field>
-          <Field label="Where is it?" htmlFor="loc">
-            <input id="loc" list="places" value={f.location} onChange={set("location")} required maxLength={120} />
-            <datalist id="places">
-              {PLACES.map((p) => (
-                <option key={p} value={p} />
-              ))}
-            </datalist>
-          </Field>
+      </div>
+      <ListingForm initial={toForm(harvest)} locked={locked} submitLabel="Save changes" busy={busy} error={error} onSubmit={submit} />
+    </div>
+  );
+}
+
+/** Up to four photos. Each is re-saved on the server without its hidden location data. */
+function PhotoManager({ harvest, onChanged }) {
+  const { busy, error, run } = useAction();
+  const input = useRef(null);
+  const full = harvest.images.length >= 4;
+
+  const add = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    run(async () => {
+      await api(`/harvests/${harvest.id}/images`, { method: "POST", file });
+      onChanged();
+    });
+  };
+  const remove = (img) => run(async () => {
+    await api(`/harvests/${harvest.id}/images/${img.id}`, { method: "DELETE" });
+    onChanged();
+  });
+
+  return (
+    <section className="card" aria-labelledby="photos-h">
+      <h2 id="photos-h" className="sect" style={{ marginTop: 0 }}>
+        <ImagePlus size={22} className="icon" aria-hidden="true" /> Photos
+      </h2>
+      <p className="meta">Buyers trust listings with photos. Up to 4, each under 2 MB.</p>
+      {harvest.images.length > 0 && (
+        <ul className="thumbs">
+          {harvest.images.map((img, i) => (
+            <li key={img.id}>
+              <img src={mediaUrl(img.url)} alt={`${harvest.crop}, photo ${i + 1}`} loading="lazy" />
+              <button type="button" className="thumb-x" onClick={() => remove(img)} disabled={busy} aria-label={`Remove photo ${i + 1}`}>
+                <X size={16} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ErrorNotice error={error} />
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="photo-in" onChange={add} />
+      <button type="button" className="btn btn-quiet btn-small" disabled={busy || full} onClick={() => input.current?.click()}>
+        <ImagePlus size={18} aria-hidden="true" />
+        {busy ? "Working" : full ? "4 of 4 photos added" : "Add a photo"}
+      </button>
+    </section>
+  );
+}
+
+function DeleteListing({ harvest }) {
+  const navigate = useNavigate();
+  const { busy, error, run } = useAction();
+  const [sure, setSure] = useState(false);
+  const go = () =>
+    run(async () => {
+      await api(`/harvests/${harvest.id}`, { method: "DELETE" });
+      navigate("/app");
+    });
+  return (
+    <div style={{ marginTop: 24 }}>
+      <ErrorNotice error={error} />
+      {sure ? (
+        <div className="card">
+          <p>
+            <b>Delete this listing and its photos?</b> This cannot be undone.
+          </p>
+          <div className="cta">
+            <button type="button" className="btn btn-danger btn-small" onClick={go} disabled={busy}>
+              <Trash2 size={18} aria-hidden="true" /> {busy ? "Deleting" : "Yes, delete it"}
+            </button>
+            <button type="button" className="btn btn-quiet btn-small" onClick={() => setSure(false)}>
+              Keep it
+            </button>
+          </div>
         </div>
-        <ErrorNotice error={error} />
-        <button className="btn" type="submit" disabled={busy}>
-          <PackagePlus size={20} aria-hidden="true" />
-          {busy ? "Saving" : "Save and find buyers"}
+      ) : (
+        <button type="button" className="btn btn-quiet btn-small" onClick={() => setSure(true)}>
+          <Trash2 size={18} aria-hidden="true" /> Delete listing
         </button>
-      </form>
+      )}
     </div>
   );
 }
@@ -246,7 +324,7 @@ export function HarvestDetail() {
   const hid = Number(id);
   const state = useLoad(() => Promise.all([api(`/harvests/${hid}/status`), api("/offers")]), [hid]);
 
-  if (state.loading) return <Loading text="Loading this harvest" />;
+  if (state.loading && !state.data) return <Loading text="Loading this harvest" />;
   if (state.error) return <ErrorNotice error={state.error} retry={state.reload} />;
 
   const [detail, allOffers] = state.data;
@@ -262,16 +340,38 @@ export function HarvestDetail() {
       <div className="pagehead">
         <div>
           <h1>
-            {kg(harvest.quantity_kg)} {harvest.crop}
+            {qty(harvest.quantity_kg, harvest.unit)} {harvest.crop}
           </h1>
           <p>
             <MapPin size={16} className="icon" aria-hidden="true" /> {harvest.location}, {whenText(harvest.expected_date)} (
-            {shortDate(harvest.expected_date)}), asking {money(harvest.asking_price_per_kg)} per kg
+            {shortDate(harvest.expected_date)}), asking {priceText(harvest.asking_price_per_kg, harvest.unit)}
+          </p>
+          <p className="meta">
+            <span className={`lstatus st-${harvest.status}`}>{STATUS_TEXT[harvest.status]}</span>
+            {" · "}
+            {qty(harvest.available_quantity, harvest.unit)} still available
+            {harvest.minimum_order ? ` · minimum order ${qty(harvest.minimum_order, harvest.unit)}` : ""}
           </p>
         </div>
+        <Link to={`/app/harvests/${harvest.id}/edit`} className="btn btn-quiet">
+          <Pencil size={18} aria-hidden="true" /> Edit
+        </Link>
       </div>
 
-      <div className="card">
+      {harvest.description && <p className="listing-desc">{harvest.description}</p>}
+
+      <PhotoManager harvest={harvest} onChanged={state.reload} />
+
+      {harvest.unit !== "kg" ? (
+        <Notice kind="good" title="Listed in the marketplace">
+          <p>
+            This is sold by the {harvest.unit}, so automatic buyer matching does not apply. Buyers can see it in the
+            marketplace and contact you.
+          </p>
+        </Notice>
+      ) : (
+      <>
+      <div className="card" style={{ marginTop: 16 }}>
         <HarvestBar status={status} />
       </div>
 
@@ -333,6 +433,10 @@ export function HarvestDetail() {
           </div>
         </>
       )}
+      </>
+      )}
+
+      <DeleteListing harvest={harvest} />
     </>
   );
 }

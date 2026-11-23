@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import matching
+from . import catalog, matching
 from .models import (
     CONFIRMED_STATUSES,
     DemandListing,
@@ -90,8 +90,10 @@ def open_demands_for_crop(db: Session, crop: str) -> list[tuple[DemandListing, i
 
 
 def harvest_status(db: Session, harvest: HarvestPlan):
-    """Return (HarvestStatus, MatchResult, {demand_id: DemandListing})."""
-    demands = open_demands_for_crop(db, harvest.crop)
+    """Return (HarvestStatus, MatchResult, {demand_id: DemandListing}).
+
+    Buyers' demands are in kilograms, so produce sold by another unit (bags, heads) is not matched."""
+    demands = open_demands_for_crop(db, harvest.crop) if harvest.unit == catalog.MATCHING_UNIT else []
     by_id = {listing.id: listing for listing, _ in demands}
     engine_input = [
         matching.Demand(
@@ -119,6 +121,8 @@ def create_offer(db: Session, farmer: User, harvest_id: int, demand_id: int, qua
     harvest = db.get(HarvestPlan, harvest_id)
     if harvest is None or harvest.farmer_id != farmer.id:
         raise DomainError(404, "Harvest plan not found.")
+    if harvest.unit != catalog.MATCHING_UNIT:
+        raise DomainError(409, "Offers work for produce sold by the kilogram. This listing is sold by the " + harvest.unit + ".")
     demand = db.get(DemandListing, demand_id)
     if demand is None:
         raise DomainError(404, "Demand listing not found.")

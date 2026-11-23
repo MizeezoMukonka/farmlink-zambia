@@ -1,4 +1,4 @@
-import { ChevronDown, ClipboardList, Compass, House, LogOut, PackagePlus, Sprout, Store, Handshake, UserRound } from "lucide-react";
+import { ChevronDown, ClipboardList, Compass, House, LogOut, PackagePlus, Sprout, Store, Handshake, ShoppingBasket, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { tokenStore } from "../api";
@@ -19,12 +19,14 @@ export function Logo({ to = "/" }) {
 const FARMER_NAV = [
   { to: "/app", label: "Home", Icon: House, end: true },
   { to: "/app/harvests/new", label: "Add harvest", Icon: PackagePlus },
+  { to: "/app/marketplace", label: "Marketplace", Icon: ShoppingBasket },
   { to: "/app/offers", label: "Offers", Icon: Handshake },
   { to: "/app/profile", label: "Profile", Icon: UserRound },
 ];
 const BUYER_NAV = [
   { to: "/app", label: "My demand", Icon: Store, end: true },
   { to: "/app/demands/new", label: "Add demand", Icon: ClipboardList },
+  { to: "/app/marketplace", label: "Marketplace", Icon: ShoppingBasket },
   { to: "/app/nearby", label: "Nearby", Icon: Compass },
   { to: "/app/offers", label: "Offers", Icon: Handshake },
   { to: "/app/profile", label: "Profile", Icon: UserRound },

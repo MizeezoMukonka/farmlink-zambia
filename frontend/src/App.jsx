@@ -4,8 +4,9 @@ import { Loading } from "./components/Common";
 import AppShell from "./components/Layout";
 import { AuthPage } from "./pages/Auth";
 import { BuyerHome, NewDemand } from "./pages/Buyer";
-import { FarmerHome, HarvestDetail, NewHarvest } from "./pages/Farmer";
+import { EditHarvest, FarmerHome, HarvestDetail, NewHarvest } from "./pages/Farmer";
 import Landing from "./pages/Landing";
+import Marketplace, { ListingDetail } from "./pages/Marketplace";
 import Nearby from "./pages/Nearby";
 import Offers from "./pages/Offers";
 import { MyProfile, PublicProfile } from "./pages/Profile";
@@ -46,9 +47,12 @@ export default function App() {
       <Route path="/app" element={<Private><AppShell /></Private>}>
         <Route index element={<Home />} />
         <Route path="harvests/new" element={<FarmerOnly><NewHarvest /></FarmerOnly>} />
+        <Route path="harvests/:id/edit" element={<FarmerOnly><EditHarvest /></FarmerOnly>} />
         <Route path="harvests/:id" element={<FarmerOnly><HarvestDetail /></FarmerOnly>} />
         <Route path="demands/new" element={<BuyerOnly><NewDemand /></BuyerOnly>} />
         <Route path="nearby" element={<BuyerOnly><Nearby /></BuyerOnly>} />
+        <Route path="marketplace" element={<Marketplace />} />
+        <Route path="marketplace/:id" element={<ListingDetail />} />
         <Route path="offers" element={<Offers />} />
         <Route path="profile" element={<MyProfile />} />
         <Route path="people/:id" element={<PublicProfile />} />
