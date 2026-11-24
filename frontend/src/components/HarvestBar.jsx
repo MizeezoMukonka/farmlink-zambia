@@ -2,8 +2,8 @@ import { barSegments } from "../bar";
 import { kg } from "../format";
 
 /**
- * Shows where every kilogram of a harvest stands. The colours repeat in the
- * legend with exact kilograms, so the bar never relies on colour alone.
+ * Shows where every kilogram of a harvest stands. The colors repeat in the
+ * legend with exact kilograms, so the bar never relies on color alone.
  */
 export default function HarvestBar({ status, small = false, legend = true }) {
   const parts = barSegments(status);
