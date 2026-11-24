@@ -143,7 +143,8 @@ def test_status_follows_offers_through_the_api(farmer, buyer):
     big = farmer.post("/offers", json={"harvest_id": h["id"], "demand_id": buyer.post("/demands", json=demand_body("tomatoes", 600)).json()["id"], "quantity_kg": 400})
     assert big.status_code == 201
     assert farmer.get(f"/harvests/{h['id']}").json()["status"] == "reserved"
-    buyer.post(f"/offers/{offer['id']}/respond", json={"action": "accept"})
+    accepted = buyer.post(f"/offers/{offer['id']}/respond", json={"accept": True})
+    assert accepted.status_code == 200 and accepted.json()["status"] == "accepted"
     farmer.client.post(f"/offers/{big.json()['id']}/cancel", headers=farmer.headers)
     after = farmer.get(f"/harvests/{h['id']}").json()
     assert (after["status"], after["available_quantity"]) == ("partially_available", 400)

@@ -97,6 +97,7 @@ def get_harvest(harvest_id: int, db: Session = Depends(get_db), user: User = Dep
 
 
 @router.put("/harvests/{harvest_id}", response_model=HarvestOut)
+@listings.serialised  # a buyer must not be able to take stock while the farmer lowers the quantity
 def update_harvest(harvest_id: int, body: HarvestUpdate, db: Session = Depends(get_db), user: User = Depends(current_user)):
     services.require_role(user, Role.FARMER)
     harvest = _own_harvest(db, user, harvest_id)
@@ -129,6 +130,7 @@ def update_harvest(harvest_id: int, body: HarvestUpdate, db: Session = Depends(g
 
 
 @router.delete("/harvests/{harvest_id}", status_code=204)
+@listings.serialised
 def delete_harvest(harvest_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
     services.require_role(user, Role.FARMER)
     harvest = _own_harvest(db, user, harvest_id)

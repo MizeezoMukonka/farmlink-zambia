@@ -7,7 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import models  # noqa: F401  (registers the tables)
+from .middleware import SafetyMiddleware
 from .migrate import upgrade_to_head
+from .security import PRODUCTION
 from .routers import auth, enquiries, harvests, locations, market, marketplace, nearby, profiles
 from .services import DomainError
 
@@ -24,7 +26,12 @@ app = FastAPI(
     version="0.1.0",
     description="Harvest planning and market matching to reduce post-harvest food loss.",
     lifespan=lifespan,
+    # The interactive API pages help developers and are not needed in production.
+    docs_url=None if PRODUCTION else "/docs",
+    redoc_url=None if PRODUCTION else "/redoc",
+    openapi_url=None if PRODUCTION else "/openapi.json",
 )
+app.add_middleware(SafetyMiddleware)
 
 
 # The React app talks to /api through the Vite dev proxy, so CORS is only needed

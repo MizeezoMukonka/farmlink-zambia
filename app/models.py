@@ -7,12 +7,37 @@ from decimal import Decimal
 from sqlalchemy import CheckConstraint, Date, DateTime, Float, ForeignKey, Integer, Numeric, String
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.types import TypeDecorator
 
 from .database import Base
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+class UTCDateTime(TypeDecorator):
+    """A time that always comes back as UTC.
+
+    SQLite drops the timezone, so a plain DateTime(timezone=True) returns naive times and the
+    API would send "2026-11-23T22:02:16" with no zone, which browsers read as local time.
+    The database column is unchanged, so no migration is needed.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            return value  # naive values are taken to be UTC already
+        return value.astimezone(UTC)
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value
 
 
 def _enum(cls):
@@ -55,7 +80,7 @@ class User(Base):
     role: Mapped[Role] = mapped_column(_enum(Role))
     buyer_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     location: Mapped[str] = mapped_column(String(120))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     # Public profile details. The row is created the first time it is needed.
     profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False, lazy="joined")
@@ -79,7 +104,7 @@ class Profile(Base):
     picture: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # Nothing in the app sets this yet. Registering never makes anyone "verified".
     verification_status: Mapped[str] = mapped_column(String(20), default="unverified", server_default="unverified")
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, onupdate=_now)
 
     user: Mapped[User] = relationship(back_populates="profile")
 
@@ -104,7 +129,7 @@ class Location(Base):
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     source: Mapped[str] = mapped_column(String(10), default="manual")  # "manual" or "gps"
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, onupdate=_now)
 
     user: Mapped[User] = relationship(back_populates="place")
 
@@ -119,7 +144,7 @@ class HarvestPlan(Base):
     expected_date: Mapped[date] = mapped_column(Date)
     asking_price_per_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     location: Mapped[str] = mapped_column(String(120))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     # Marketplace details. quantity_kg and asking_price_per_kg are in `unit` (kg unless stated).
     category: Mapped[str] = mapped_column(String(30), default="other", server_default="other")
@@ -128,7 +153,7 @@ class HarvestPlan(Base):
     description: Mapped[str] = mapped_column(String(500), default="", server_default="")
     quality: Mapped[str] = mapped_column(String(120), default="", server_default="")
     currency: Mapped[str] = mapped_column(String(3), default="ZMW", server_default="ZMW")
-    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now, nullable=True)
+    updated_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=_now, onupdate=_now, nullable=True)
 
     farmer: Mapped[User] = relationship()
     images: Mapped[list["ProduceImage"]] = relationship(
@@ -144,7 +169,7 @@ class ProduceImage(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     harvest_id: Mapped[int] = mapped_column(ForeignKey("harvest_plans.id", ondelete="CASCADE"), index=True)
     filename: Mapped[str] = mapped_column(String(64))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     @property
     def url(self) -> str:
@@ -162,7 +187,7 @@ class DemandListing(Base):
     needed_by: Mapped[date] = mapped_column(Date)
     location: Mapped[str] = mapped_column(String(120))
     is_open: Mapped[bool] = mapped_column(default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     buyer: Mapped[User] = relationship()
 
@@ -176,8 +201,8 @@ class Offer(Base):
     quantity_offered_kg: Mapped[int] = mapped_column(Integer)
     quantity_confirmed_kg: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[OfferStatus] = mapped_column(_enum(OfferStatus), default=OfferStatus.PENDING)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    responded_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     harvest: Mapped[HarvestPlan] = relationship()
     demand: Mapped[DemandListing] = relationship()
@@ -197,9 +222,9 @@ class Enquiry(Base):
     response: Mapped[str] = mapped_column(String(300), default="", server_default="")  # the farmer's note
     # False after the farmer answers or cancels, until the buyer opens their enquiries.
     buyer_seen: Mapped[bool] = mapped_column(default=True, server_default="1")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
-    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, onupdate=_now)
+    responded_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     listing: Mapped[HarvestPlan] = relationship()
     buyer: Mapped[User] = relationship()

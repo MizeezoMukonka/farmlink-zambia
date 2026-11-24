@@ -43,7 +43,7 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 210 tests
+python3 -m pytest -q          # API: 316 tests
 cd frontend && npm test       # web app: 18 tests
 ```
 
@@ -127,6 +127,46 @@ Three different things are never mixed up:
 Only confirmed quantities appear as `confirmed_kg`. Cancelling an order releases its
 quantity again.
 
+## Security
+
+What is protected, and how it is checked (`tests/test_security.py`, `tests/test_journey.py`):
+
+- **Login required everywhere** except sign-in, sign-up, health, the category list and the district list.
+  The tests read the live OpenAPI description, so a new endpoint with no login check fails a test.
+- **Roles and ownership are enforced on the server.** Buyers cannot use farmer endpoints and the reverse.
+  Nobody can read, edit, delete, answer or cancel another person's listing, offer, demand or enquiry.
+  Profile, registration and listing updates ignore attempts to set role, owner, id or "verified".
+- **Tokens:** signed, expire after 8 hours, and must carry an expiry and a subject. Forged, altered,
+  expired, `alg: none` and wrong-key tokens are refused.
+- **Privacy:** no endpoint returns anyone else's email, phone or exact position. Exact GPS stays in the
+  private `locations` table. Distances are rounded to 5 km. A sweep test reads every readable endpoint as
+  each kind of user and fails if a private value appears.
+- **Rate limits** (`app/throttle.py`): 5 wrong passwords per account and 40 per visitor in 15 minutes, then
+  "too many attempts"; 30 sign-ups per connection per hour. Counts are kept in memory, per server process.
+- **No double-booking:** checking what is left and then taking it runs one at a time. Eight buyers racing
+  for the same 500 kg now give exactly one winner.
+- **Passwords:** Argon2, at least 8 characters, and the most common ones are refused.
+- **Request size:** 256 KB for normal requests and 2 MB plus framing for photos, enforced while the body
+  streams, so a missing or false Content-Length cannot get around it.
+- **Headers on every response:** `nosniff`, `X-Frame-Options: DENY`, `no-referrer`, a restrictive permissions policy.
+- **Uploads:** re-encoded to JPEG (hidden location data removed), random names, served only for names the
+  app generated.
+- **Dependencies:** `pip-audit` and `npm audit` reported no known vulnerabilities at the time of this review.
+
+### Setting up for production
+
+```
+FARMLINK_ENV=production                 # the server refuses to start without a real secret, and hides /docs
+FARMLINK_SECRET_KEY=<48+ random chars>  # python -c "import secrets; print(secrets.token_urlsafe(48))"
+DATABASE_URL=postgresql+psycopg://...   # SQLite is for development and a small pilot
+FARMLINK_UPLOAD_DIR=/var/farmlink/uploads
+FARMLINK_CORS_ORIGINS=https://your-site  # only if the web app is on a different address
+python -m uvicorn app.main:app --proxy-headers --forwarded-allow-ips="<your proxy address>"
+```
+
+Serve everything over HTTPS (a reverse proxy such as Caddy or nginx), and keep the secret out of Git:
+`.env`, databases and uploads are already in `.gitignore`.
+
 ## How matching works (`app/matching.py`)
 
 1. Market buyers (trader, restaurant, retailer, institution) are served first:
@@ -198,8 +238,12 @@ to check. Use your own photos of real farms and markets if you can.
 - The login token is kept in the browser's local storage. Move to secure cookies before handling money.
 
 - Profile pictures are stored on local disk. Move them to object storage before running on more than one server.
-- The upload size limit is checked after the request reaches the app; also cap request size at the web server in production.
-- No password reset, email verification, or rate limiting on login.
+- Request size is limited inside the app; also cap it at the web server in production.
+- No password reset or email verification, so a forgotten password cannot be recovered, and sign-up
+  cannot prove an email is real. "An account with this email already exists" also reveals which emails
+  are registered; it is kept for usability and limited by the sign-up rate limit.
+- A login token cannot be revoked before it expires (8 hours). There is no "log out everywhere".
+- Rate limit counts live in one server process. With several workers or servers, move them to a shared store.
 - Buyers are not verified. Decide how you will verify them before real money or produce moves.
 - No map yet (the brief lists it as optional; Leaflet with OpenStreetMap would be the way). Nearby farms is a list.
 - Nearby sorting is done in Python after loading matching harvests, fine for a pilot but move it into the database when there are thousands of farms.
@@ -208,8 +252,11 @@ to check. Use your own photos of real farms and markets if you can.
 - No payments or delivery tracking. Offers record agreement only.
 - Food safety: the system does not check that produce is fit for a recovery partner. Add a
   quality or condition field and rules for it with advice from a food safety expert.
-- Concurrency: two simultaneous accepts on the same demand could both pass the remaining-quantity
-  check. Add row locking (`SELECT ... FOR UPDATE`) when moving to PostgreSQL.
+- Concurrency: offers, enquiries, accepting an offer and editing or deleting a listing run one at a time
+  (`listings.serialised`), so two people can no longer be promised the same produce; tests with real
+  threads check this. The lock covers one server process. On PostgreSQL the same code also takes
+  `SELECT ... FOR UPDATE` row locks, which is what makes several servers safe. Run the concurrency
+  tests against PostgreSQL before scaling out.
 
 ## Project layout
 

@@ -19,8 +19,10 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+@listings.serialised
 def create(db: Session, buyer: User, listing_id: int, quantity: int, message: str) -> Enquiry:
     require_role(buyer, Role.BUYER)
+    listings.lock_rows(db, harvest_id=listing_id)
     listing = db.get(HarvestPlan, listing_id)
     if listing is None:
         raise DomainError(404, "Listing not found.")

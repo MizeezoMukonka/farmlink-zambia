@@ -13,12 +13,27 @@ _password_hash = PasswordHash.recommended()  # Argon2
 ALGORITHM = "HS256"
 TOKEN_MINUTES = 60 * 8
 
-SECRET_KEY = os.environ.get("FARMLINK_SECRET_KEY")
-if not SECRET_KEY:
+PRODUCTION = os.environ.get("FARMLINK_ENV", "").lower() == "production"
+MIN_SECRET_LENGTH = 32
+
+
+def load_secret(raw: str | None, production: bool) -> str:
+    """The signing key. Development may use a throwaway one; production must not."""
+    if raw:
+        if production and len(raw) < MIN_SECRET_LENGTH:
+            raise RuntimeError(f"FARMLINK_SECRET_KEY must be at least {MIN_SECRET_LENGTH} characters in production.")
+        return raw
+    if production:
+        raise RuntimeError(
+            "FARMLINK_SECRET_KEY is not set. In production it must be a long random value, "
+            'for example: python -c "import secrets; print(secrets.token_urlsafe(48))"'
+        )
     # Fine for development. Tokens stop working whenever the server restarts.
-    # In production set FARMLINK_SECRET_KEY to a long random value.
-    SECRET_KEY = secrets.token_urlsafe(48)
     log.warning("FARMLINK_SECRET_KEY is not set: using a temporary random key.")
+    return secrets.token_urlsafe(48)
+
+
+SECRET_KEY = load_secret(os.environ.get("FARMLINK_SECRET_KEY"), PRODUCTION)
 
 
 def hash_password(password: str) -> str:
@@ -36,7 +51,7 @@ def create_token(user_id: int) -> str:
 
 def decode_token(token: str) -> int | None:
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp", "sub"]})
         return int(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None

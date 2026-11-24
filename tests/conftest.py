@@ -18,6 +18,16 @@ PASSWORD = "correct-horse-1"
 
 
 @pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """Every test starts with empty sign-in and sign-up counters."""
+    from app import throttle
+
+    throttle.reset()
+    yield
+    throttle.reset()
+
+
+@pytest.fixture(autouse=True)
 def fast_password_hashing(monkeypatch):
     """Cheap Argon2 settings so tests run quickly. Production keeps the defaults."""
     from pwdlib import PasswordHash

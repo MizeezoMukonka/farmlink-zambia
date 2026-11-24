@@ -17,6 +17,13 @@ def _clean(value: str) -> str:
     return " ".join(value.split())
 
 
+# The passwords people try first. Not a full list, just the ones that fall in seconds.
+_COMMON_PASSWORDS = {
+    "password", "password1", "password123", "12345678", "123456789", "1234567890", "qwertyuiop", "qwerty123",
+    "11111111", "00000000", "abcd1234", "iloveyou", "letmein1", "welcome1", "zambia123", "farmlink", "farmlink123",
+}
+
+
 class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
@@ -34,6 +41,13 @@ class RegisterIn(BaseModel):
     @classmethod
     def lower_email(cls, v: str) -> str:
         return v.lower()
+
+    @model_validator(mode="after")
+    def password_not_obvious(self):
+        pw = self.password.lower()
+        if pw in _COMMON_PASSWORDS or len(set(pw)) < 3 or pw == self.email or pw == self.email.split("@")[0]:
+            raise ValueError("That password is too easy to guess. Please choose a longer, less obvious one.")
+        return self
 
 
 class UserOut(BaseModel):

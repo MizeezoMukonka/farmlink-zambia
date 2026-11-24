@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import catalog, matching
+from . import catalog, listings, matching
 from .models import (
     CONFIRMED_STATUSES,
     DemandListing,
@@ -130,8 +130,10 @@ def harvest_status(db: Session, harvest: HarvestPlan):
 # --- offers -------------------------------------------------------------------
 
 
+@listings.serialised
 def create_offer(db: Session, farmer: User, harvest_id: int, demand_id: int, quantity_kg: int) -> Offer:
     require_role(farmer, Role.FARMER)
+    listings.lock_rows(db, harvest_id, demand_id)
     harvest = db.get(HarvestPlan, harvest_id)
     if harvest is None or harvest.farmer_id != farmer.id:
         raise DomainError(404, "Harvest plan not found.")
@@ -173,11 +175,15 @@ def create_offer(db: Session, farmer: User, harvest_id: int, demand_id: int, qua
     return offer
 
 
+@listings.serialised
 def respond_to_offer(
     db: Session, buyer: User, offer_id: int, accept: bool, quantity_kg: int | None
 ) -> Offer:
     require_role(buyer, Role.BUYER)
     offer = db.get(Offer, offer_id)
+    if offer is not None:
+        listings.lock_rows(db, offer.harvest_id, offer.demand_id)
+        db.refresh(offer)
     if offer is None or offer.demand.buyer_id != buyer.id:
         raise DomainError(404, "Offer not found.")
     if offer.status != OfferStatus.PENDING:
