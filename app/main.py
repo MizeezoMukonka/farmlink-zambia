@@ -10,7 +10,7 @@ from . import models  # noqa: F401  (registers the tables)
 from .middleware import SafetyMiddleware
 from .migrate import upgrade_to_head
 from .security import PRODUCTION
-from .routers import auth, enquiries, harvests, locations, market, marketplace, nearby, profiles
+from .routers import auth, enquiries, public, harvests, locations, market, marketplace, nearby, profiles
 from .services import DomainError
 
 
@@ -65,3 +65,4 @@ app.include_router(locations.router)
 app.include_router(nearby.router)
 app.include_router(marketplace.router)
 app.include_router(enquiries.router)
+app.include_router(public.router)

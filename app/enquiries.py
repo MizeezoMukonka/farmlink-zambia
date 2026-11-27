@@ -20,7 +20,7 @@ def _now() -> datetime:
 
 
 @listings.serialised
-def create(db: Session, buyer: User, listing_id: int, quantity: int, message: str) -> Enquiry:
+def create(db: Session, buyer: User, listing_id: int, quantity: int, message: str, proposed_price=None) -> Enquiry:
     require_role(buyer, Role.BUYER)
     listings.lock_rows(db, harvest_id=listing_id)
     listing = db.get(HarvestPlan, listing_id)
@@ -51,7 +51,7 @@ def create(db: Session, buyer: User, listing_id: int, quantity: int, message: st
     )
     if open_count >= MAX_OPEN_PER_BUYER:
         raise DomainError(409, f"You have {MAX_OPEN_PER_BUYER} enquiries waiting for answers. Wait for replies or cancel some first.")
-    enquiry = Enquiry(listing_id=listing_id, buyer_id=buyer.id, quantity=quantity, message=message)
+    enquiry = Enquiry(listing_id=listing_id, buyer_id=buyer.id, quantity=quantity, message=message, proposed_price=proposed_price)
     db.add(enquiry)
     db.commit()
     db.refresh(enquiry)

@@ -45,13 +45,16 @@ def verify_password(password: str, hashed: str) -> bool:
 
 
 def create_token(user_id: int) -> str:
-    expires = datetime.now(UTC) + timedelta(minutes=TOKEN_MINUTES)
-    return jwt.encode({"sub": str(user_id), "exp": expires}, SECRET_KEY, algorithm=ALGORITHM)
+    now = datetime.now(UTC)
+    # "iat" keeps fractions of a second so "issued before the password change" is exact.
+    claims = {"sub": str(user_id), "iat": now.timestamp(), "exp": now + timedelta(minutes=TOKEN_MINUTES)}
+    return jwt.encode(claims, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def decode_token(token: str) -> int | None:
+def decode_token(token: str) -> tuple[int, float] | None:
+    """(user id, issued-at time) for a valid token, otherwise None."""
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp", "sub"]})
-        return int(payload["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp", "sub", "iat"]})
+        return int(payload["sub"]), float(payload["iat"])
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None

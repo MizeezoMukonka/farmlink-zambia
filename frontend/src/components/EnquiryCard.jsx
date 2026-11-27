@@ -52,6 +52,11 @@ export default function EnquiryCard({ enquiry: e, role, onChanged }) {
           <div className="meta">
             About {money(e.estimated_total)} at {money(e.listing.price)} per {e.unit} (a guide only)
           </div>
+          {e.proposed_price != null && (
+            <div className="meta">
+              <b>{farmer ? "Buyer offers" : "You offered"} {money(e.proposed_price)} per {e.unit}</b>
+            </div>
+          )}
           <div className="meta">Sent {localDay(e.created_at)}</div>
         </div>
         <span className={`pill ${s.cls}`}>

@@ -201,8 +201,10 @@ function PhotoManager({ harvest, onChanged }) {
       onChanged();
     });
   };
+  const [removing, setRemoving] = useState(null); // photo waiting for a yes
   const remove = (img) => run(async () => {
     await api(`/harvests/${harvest.id}/images/${img.id}`, { method: "DELETE" });
+    setRemoving(null);
     onChanged();
   });
 
@@ -217,12 +219,25 @@ function PhotoManager({ harvest, onChanged }) {
           {harvest.images.map((img, i) => (
             <li key={img.id}>
               <img src={mediaUrl(img.url)} alt={`${harvest.crop}, photo ${i + 1}`} loading="lazy" />
-              <button type="button" className="thumb-x" onClick={() => remove(img)} disabled={busy} aria-label={`Remove photo ${i + 1}`}>
+              <button type="button" className="thumb-x" onClick={() => setRemoving(img)} disabled={busy} aria-label={`Remove photo ${i + 1}`}>
                 <X size={16} aria-hidden="true" />
               </button>
             </li>
           ))}
         </ul>
+      )}
+      {removing && (
+        <div className="notice notice-warn" role="alertdialog" aria-label="Remove this photo?">
+          <p>Remove this photo? This cannot be undone.</p>
+          <div className="actions">
+            <button type="button" className="btn btn-danger btn-small" disabled={busy} onClick={() => remove(removing)}>
+              Yes, remove it
+            </button>
+            <button type="button" className="btn btn-quiet btn-small" onClick={() => setRemoving(null)}>
+              Keep it
+            </button>
+          </div>
+        </div>
       )}
       <ErrorNotice error={error} />
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" id="photo-in" onChange={add} />

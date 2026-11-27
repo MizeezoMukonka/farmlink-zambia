@@ -1,6 +1,6 @@
 import { ArrowRight, Banknote, CalendarDays, Check, Handshake, ShoppingBasket, Smartphone, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Logo } from "../components/Layout";
+import { PublicFooter, PublicHeader } from "../components/PublicShell";
 import Photo from "../components/Photo";
 
 // A small, honest sample so a visitor sees what the app does in one glance.
@@ -15,17 +15,7 @@ const SAMPLE = [
 export default function Landing() {
   return (
     <>
-      <header className="pubbar">
-        <Logo />
-        <nav aria-label="Account">
-          <Link to="/login" className="btn btn-quiet btn-small">
-            Log in
-          </Link>
-          <Link to="/register" className="btn btn-small">
-            Join free
-          </Link>
-        </nav>
-      </header>
+      <PublicHeader />
 
       <section className="hero">
         <div>
@@ -182,12 +172,7 @@ export default function Landing() {
         </div>
       </div>
 
-      <footer className="footer">
-        <p>
-          FarmLink Zambia is an early pilot by SyntaxSavvy Technologies. Buyers, prices and demand you see come from people
-          using the pilot. FarmLink does not handle payments or delivery yet: agree those directly with the other person.
-        </p>
-      </footer>
+      <PublicFooter />
     </>
   );
 }

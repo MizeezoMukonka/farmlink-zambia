@@ -1,4 +1,4 @@
-import { ChevronDown, ClipboardList, Compass, House, LogOut, PackagePlus, Sprout, Store, Handshake, MessageSquareText, ShoppingBasket, UserRound } from "lucide-react";
+import { ChevronDown, ClipboardList, Compass, House, LogOut, PackagePlus, Sprout, Store, Handshake, MessageSquareText, Settings as Cog, ShoppingBasket, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, tokenStore } from "../api";
@@ -23,6 +23,7 @@ const FARMER_NAV = [
   { to: "/app/enquiries", label: "Enquiries", Icon: MessageSquareText },
   { to: "/app/offers", label: "Offers", Icon: Handshake },
   { to: "/app/profile", label: "Profile", Icon: UserRound },
+  { to: "/app/settings", label: "Settings", Icon: Cog },
 ];
 const BUYER_NAV = [
   { to: "/app", label: "My demand", Icon: Store, end: true },
@@ -32,6 +33,7 @@ const BUYER_NAV = [
   { to: "/app/enquiries", label: "Enquiries", Icon: MessageSquareText },
   { to: "/app/offers", label: "Offers", Icon: Handshake },
   { to: "/app/profile", label: "Profile", Icon: UserRound },
+  { to: "/app/settings", label: "Settings", Icon: Cog },
 ];
 
 /** A small number on a tab. The words are for screen readers; sighted people see the number. */
@@ -124,7 +126,7 @@ function AccountMenu({ user, items, onLogout, pending = 0 }) {
           </div>
           <div className="menu-links">
             {items
-              .filter((i) => i.to !== "/app/profile")
+              .filter((i) => i.to !== "/app/profile" && i.to !== "/app/settings")
               .map(({ to, label, Icon, end, badge, what }) => (
                 <NavLink key={to} to={to} end={end} role="menuitem" className={({ isActive }) => `menuitem${isActive ? " active" : ""}`}>
                   <Icon size={20} aria-hidden="true" />
@@ -182,7 +184,7 @@ export default function AppShell() {
     tokenStore.clear();
     window.location.assign("/");
   };
-  const tabs = items.filter((i) => i.to !== "/app/profile");
+  const tabs = items.filter((i) => i.to !== "/app/profile" && i.to !== "/app/settings");
   return (
     <>
       <header className="appbar">

@@ -24,6 +24,13 @@ _COMMON_PASSWORDS = {
 }
 
 
+def check_password_strength(password: str, email: str = "") -> None:
+    """Raise ValueError for passwords that fall in seconds. Used when signing up and when changing."""
+    pw, mail = password.lower(), email.lower()
+    if pw in _COMMON_PASSWORDS or len(set(pw)) < 3 or (mail and (pw == mail or pw == mail.split("@")[0])):
+        raise ValueError("That password is too easy to guess. Please choose a longer, less obvious one.")
+
+
 class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
@@ -44,9 +51,7 @@ class RegisterIn(BaseModel):
 
     @model_validator(mode="after")
     def password_not_obvious(self):
-        pw = self.password.lower()
-        if pw in _COMMON_PASSWORDS or len(set(pw)) < 3 or pw == self.email or pw == self.email.split("@")[0]:
-            raise ValueError("That password is too easy to guess. Please choose a longer, less obvious one.")
+        check_password_strength(self.password, self.email)
         return self
 
 
@@ -438,6 +443,34 @@ class MarketListingOut(BaseModel):
     distance_km: int | None  # approximate, rounded to 5 km; None when either place is unknown
 
 
+class PublicProduceOut(BaseModel):
+    """What anyone may see without an account. Deliberately a short, explicit list:
+    no seller id, picture, profile link, distance or contact details."""
+
+    id: int
+    crop: str
+    category: str
+    description: str
+    quality: str
+    available_quantity: int
+    unit: str
+    price: Decimal
+    currency: str
+    minimum_order: int | None
+    expected_date: date
+    status: str
+    images: list[ImageOut]
+    updated_at: datetime | None
+    seller_name: str
+    province: str | None
+    district: str | None
+
+
+class PublicPageOut(BaseModel):
+    results: list[PublicProduceOut]
+    total: int
+
+
 class MarketPageOut(BaseModel):
     results: list[MarketListingOut]
     total: int
@@ -462,6 +495,7 @@ class CatalogOut(BaseModel):
 class EnquiryIn(BaseModel):
     listing_id: int
     quantity: int = Field(gt=0, le=1_000_000)
+    proposed_price: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)  # per unit, optional
     message: str = Field(default="", max_length=500)
 
     _msg = field_validator("message")(lambda cls, v: v.strip())
@@ -501,6 +535,7 @@ class EnquiryOut(BaseModel):
     unit: str
     message: str
     response: str
+    proposed_price: Decimal | None  # what the buyer offered per unit, if they said
     estimated_total: Decimal  # quantity x asking price; a guide only, the real price is agreed directly
     currency: str
     created_at: datetime
@@ -514,3 +549,11 @@ class EnquiryOut(BaseModel):
 
 class EnquiryCountOut(BaseModel):
     count: int
+
+
+# --- account settings -------------------------------------------------------------------
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)

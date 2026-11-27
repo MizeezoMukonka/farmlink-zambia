@@ -30,6 +30,8 @@ PUBLIC = {
     ("get", "/catalog"),  # categories and units for forms
     ("get", "/health"),
     ("get", "/locations/areas"),  # province and district names
+    ("get", "/public/listings"),  # the public marketplace: a short fixed set of fields, rate limited
+    ("get", "/public/listings/{listing_id}"),
 }
 
 

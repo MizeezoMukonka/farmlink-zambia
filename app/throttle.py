@@ -20,6 +20,10 @@ LOGIN_WINDOW = 15 * 60
 REGISTER_PER_VISITOR = 30
 REGISTER_WINDOW = 60 * 60
 
+# Anonymous browsing of the public marketplace: generous for people, slow for scrapers.
+PUBLIC_PER_VISITOR = 120
+PUBLIC_WINDOW = 60
+
 _clock = time.monotonic
 _events: dict[tuple, deque] = defaultdict(deque)
 
@@ -79,3 +83,10 @@ def check_register(visitor: str) -> None:
     if wait:
         _refuse(wait, "sign-ups from this connection")
     _events[("register", visitor)].append(_clock())
+
+
+def check_public(visitor: str) -> None:
+    wait = _blocked(("public", visitor), PUBLIC_PER_VISITOR, PUBLIC_WINDOW)
+    if wait:
+        _refuse(wait, "requests from this connection")
+    _events[("public", visitor)].append(_clock())

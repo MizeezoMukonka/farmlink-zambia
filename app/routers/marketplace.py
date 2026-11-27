@@ -73,36 +73,22 @@ def _card(h: HarvestPlan, committed, origin, today: date) -> MarketListingOut:
     )
 
 
-@router.get("/marketplace/listings", response_model=MarketPageOut)
-def search_listings(
-    q: str | None = Query(default=None, max_length=60, description="Product name"),
+def collect_cards(
+    db: Session,
+    *,
+    q: str | None = None,
     category: str | None = None,
-    province: str | None = Query(default=None, max_length=40, description="Search from / filter: province"),
-    district: str | None = Query(default=None, max_length=60),
-    lat: float | None = None,
-    lon: float | None = None,
-    radius_km: int | None = Query(default=None, ge=5, le=2000),
-    farm_province: str | None = Query(default=None, max_length=40, description="Only farms in this province"),
-    farm_district: str | None = Query(default=None, max_length=60, description="Only farms in this district"),
-    min_price: Decimal | None = Query(default=None, ge=0),
-    max_price: Decimal | None = Query(default=None, ge=0),
-    min_quantity: int | None = Query(default=None, ge=1),
-    availability: Literal["available", "all"] = "available",
-    sort: Sort = "newest",
-    limit: int = Query(default=20, ge=1, le=50),
-    offset: int = Query(default=0, ge=0),
-    user: User = Depends(current_user),
-    db: Session = Depends(get_db),
-):
-    """Browse produce for sale. Only public information is returned: never email, phone or exact positions."""
-    if category is not None and category not in catalog.CATEGORIES:
-        raise DomainError(422, "Please choose a category from the list.")
-    if min_price is not None and max_price is not None and min_price > max_price:
-        raise DomainError(422, "The lowest price is above the highest price.")
-
-    needs_origin = radius_km is not None or sort == "nearest"
-    origin, area = search_origin(user, province, district, lat, lon, required=needs_origin)
-
+    min_price: Decimal | None = None,
+    max_price: Decimal | None = None,
+    min_quantity: int | None = None,
+    availability: str = "available",
+    farm_province: str | None = None,
+    farm_district: str | None = None,
+    origin=None,
+    radius_km: int | None = None,
+    sort: str = "newest",
+) -> list[MarketListingOut]:
+    """Every listing that passes the filters, in order. Shared by the signed-in and the public marketplace."""
     query = select(HarvestPlan)
     term = " ".join((q or "").split()).lower()
     if term:
@@ -142,6 +128,44 @@ def search_listings(
         cards.sort(key=lambda c: (c.distance_km is None, c.distance_km or 0, -c.id))
     else:
         cards.sort(key=lambda c: -c.id)
+    return cards
+
+
+@router.get("/marketplace/listings", response_model=MarketPageOut)
+def search_listings(
+    q: str | None = Query(default=None, max_length=60, description="Product name"),
+    category: str | None = None,
+    province: str | None = Query(default=None, max_length=40, description="Search from / filter: province"),
+    district: str | None = Query(default=None, max_length=60),
+    lat: float | None = None,
+    lon: float | None = None,
+    radius_km: int | None = Query(default=None, ge=5, le=2000),
+    farm_province: str | None = Query(default=None, max_length=40, description="Only farms in this province"),
+    farm_district: str | None = Query(default=None, max_length=60, description="Only farms in this district"),
+    min_price: Decimal | None = Query(default=None, ge=0),
+    max_price: Decimal | None = Query(default=None, ge=0),
+    min_quantity: int | None = Query(default=None, ge=1),
+    availability: Literal["available", "all"] = "available",
+    sort: Sort = "newest",
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Browse produce for sale. Only public information is returned: never email, phone or exact positions."""
+    if category is not None and category not in catalog.CATEGORIES:
+        raise DomainError(422, "Please choose a category from the list.")
+    if min_price is not None and max_price is not None and min_price > max_price:
+        raise DomainError(422, "The lowest price is above the highest price.")
+
+    needs_origin = radius_km is not None or sort == "nearest"
+    origin, area = search_origin(user, province, district, lat, lon, required=needs_origin)
+
+    cards = collect_cards(
+        db, q=q, category=category, min_price=min_price, max_price=max_price, min_quantity=min_quantity,
+        availability=availability, farm_province=farm_province, farm_district=farm_district,
+        origin=origin, radius_km=radius_km, sort=sort,
+    )
 
     return MarketPageOut(results=cards[offset : offset + limit], total=len(cards), search_area=area)
 

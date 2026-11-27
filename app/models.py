@@ -81,6 +81,8 @@ class User(Base):
     buyer_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
     location: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    # Sign-in tokens issued before this time are refused (set when the password changes).
+    password_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     # Public profile details. The row is created the first time it is needed.
     profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False, lazy="joined")
@@ -217,6 +219,7 @@ class Enquiry(Base):
     listing_id: Mapped[int] = mapped_column(ForeignKey("harvest_plans.id"), index=True)
     buyer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     quantity: Mapped[int] = mapped_column(Integer)  # in the listing's unit
+    proposed_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)  # per unit, optional
     message: Mapped[str] = mapped_column(String(500), default="", server_default="")
     status: Mapped[EnquiryStatus] = mapped_column(_enum(EnquiryStatus), default=EnquiryStatus.PENDING)
     response: Mapped[str] = mapped_column(String(300), default="", server_default="")  # the farmer's note

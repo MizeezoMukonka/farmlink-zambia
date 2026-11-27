@@ -43,8 +43,10 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 316 tests
+python3 -m pytest -q          # API: 345 tests
 cd frontend && npm test       # web app: 18 tests
+# Whole journey through the real pages (optional; see the top of e2e/journey.py):
+python e2e/journey.py desktop    # and: phone
 ```
 
 ## Database migrations
@@ -203,9 +205,11 @@ A processor then confirms 150 kg, leaving 100 kg that still needs a destination.
 | POST/DELETE | `/harvests/{id}/images`, `/harvests/{id}/images/{image_id}` | farmer | Add (max 4) / remove a listing photo |
 | GET | `/marketplace/listings` | any | Browse and filter listings (`q`, `category`, `farm_province`, `farm_district`, `min_price`, `max_price`, `min_quantity`, `radius_km`, `sort`, `availability`, `limit`, `offset`) |
 | GET | `/marketplace/listings/{id}` | any | One listing with its seller |
-| POST/GET | `/enquiries` | buyer sends / either side lists (`status`, `listing_id`, `limit`, `offset`) | Purchase enquiries |
+| GET | `/public/listings`, `/public/listings/{id}` | anyone | Public marketplace for visitors without an account: no email, no exact place, no distance; `q`, `category`, `farm_province`, `min_price`, `max_price`, `sort` (newest, price_low, price_high, ready_soon), `limit` (max 24). Rate limited per visitor |
+| POST | `/auth/password` | any | Change password; older sign-ins stop working and a new token is returned |
+| POST/GET | `/enquiries` (optional `proposed_price` per unit) | buyer sends / either side lists (`status`, `listing_id`, `limit`, `offset`) | Purchase enquiries |
 | GET | `/enquiries/{id}` | buyer or listing's farmer | One enquiry |
-| POST | `/enquiries/{id}/respond` | farmer | `{action: accept or reject, note}` |
+| POST | `/enquiries/{id}/respond` | farmer | `{accept: true or false, note}` |
 | POST | `/enquiries/{id}/cancel`, `/enquiries/{id}/complete` | buyer or farmer / farmer | Cancel, or mark the sale completed |
 | GET/POST | `/enquiries/count`, `/enquiries/seen` | any / buyer | Number for the tab; mark replies as read |
 | GET | `/locations/areas` | anyone | Provinces and districts |
@@ -242,9 +246,10 @@ to check. Use your own photos of real farms and markets if you can.
 - No password reset or email verification, so a forgotten password cannot be recovered, and sign-up
   cannot prove an email is real. "An account with this email already exists" also reveals which emails
   are registered; it is kept for usability and limited by the sign-up rate limit.
-- A login token cannot be revoked before it expires (8 hours). There is no "log out everywhere".
+- Changing your password signs out every other device, but there is no "log out everywhere" button without changing it, and a stolen token works until it expires (8 hours) or the password changes.
 - Rate limit counts live in one server process. With several workers or servers, move them to a shared store.
 - Buyers are not verified. Decide how you will verify them before real money or produce moves.
+- No phone or contact exchange and no email or SMS notifications: people see replies only inside FarmLink.
 - No map yet (the brief lists it as optional; Leaflet with OpenStreetMap would be the way). Nearby farms is a list.
 - Nearby sorting is done in Python after loading matching harvests, fine for a pilot but move it into the database when there are thousands of farms.
 - Matching ignores location and distance, and delivery dates versus harvest dates. Distance exists on profiles but is not used by matching yet.

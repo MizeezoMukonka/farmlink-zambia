@@ -9,6 +9,24 @@ import { distanceText } from "../geo";
 import { priceText, qty, shortDate, STATUS_TEXT, whenText } from "../format";
 import { useAction, useCatalog, useLoad } from "../hooks";
 
+/** The public marketplace returns a shorter record. Give it the same shape so one card shows both. */
+function fromPublic(l) {
+  return {
+    ...l,
+    quantity: l.available_quantity,
+    distance_km: null,
+    seller: {
+      id: null,
+      name: l.seller_name,
+      picture_url: null,
+      province: l.province,
+      district: l.district,
+      location: l.district || l.province || "",
+      verification_status: "unverified",
+    },
+  };
+}
+
 const SORTS = [
   { value: "newest", label: "Newest first" },
   { value: "price_low", label: "Price: low to high" },
@@ -19,15 +37,22 @@ const SORTS = [
 const RADII = ["", "25", "50", "100", "200"];
 const BLANK = { q: "", category: "", farm_province: "", min_price: "", max_price: "", min_quantity: "", radius_km: "", sort: "newest", availability: "available" };
 
-function toParams(c, offset) {
+// Visitors without an account cannot search by distance or quantity.
+const SIGNED_IN_ONLY = ["radius_km", "min_quantity", "availability"];
+
+function toParams(c, offset, publicMode = false) {
   const q = new URLSearchParams({ limit: "12", offset: String(offset) });
   Object.entries(c).forEach(([k, v]) => {
+    if (publicMode && SIGNED_IN_ONLY.includes(k)) return;
     if (String(v).trim() !== "") q.set(k, String(v).trim());
   });
   return q;
 }
 
-export default function Marketplace() {
+export default function Marketplace({ publicMode = false }) {
+  const base = publicMode ? "/marketplace" : "/app/marketplace";
+  const endpoint = publicMode ? "/public/listings" : "/marketplace/listings";
+  const shape = publicMode ? fromPublic : (x) => x;
   const catalog = useCatalog();
   const areas = useLoad(() => api("/locations/areas"));
   const [form, setForm] = useState(BLANK);
@@ -39,8 +64,8 @@ export default function Marketplace() {
   useEffect(() => {
     let stale = false;
     setSt((s) => ({ ...s, loading: true, error: "" }));
-    api(`/marketplace/listings?${toParams(criteria, 0)}`)
-      .then((d) => !stale && setSt({ results: d.results, total: d.total, area: d.search_area, loading: false, more: false, error: "" }))
+    api(`${endpoint}?${toParams(criteria, 0, publicMode)}`)
+      .then((d) => !stale && setSt({ results: d.results.map(shape), total: d.total, area: d.search_area, loading: false, more: false, error: "" }))
       .catch((e) => !stale && setSt({ results: [], total: 0, area: null, loading: false, more: false, error: e.message }));
     return () => {
       stale = true;
@@ -50,12 +75,12 @@ export default function Marketplace() {
   const more = useCallback(async () => {
     setSt((s) => ({ ...s, more: true }));
     try {
-      const d = await api(`/marketplace/listings?${toParams(criteria, st.results.length)}`);
-      setSt((s) => ({ ...s, results: [...s.results, ...d.results], more: false }));
+      const d = await api(`${endpoint}?${toParams(criteria, st.results.length, publicMode)}`);
+      setSt((s) => ({ ...s, results: [...s.results, ...d.results.map(shape)], more: false }));
     } catch (e) {
       setSt((s) => ({ ...s, more: false, error: e.message }));
     }
-  }, [criteria, st.results.length]);
+  }, [criteria, st.results.length, endpoint, publicMode]);
 
   const submit = (e) => {
     e.preventDefault();
@@ -72,7 +97,7 @@ export default function Marketplace() {
       <div className="pagehead">
         <div>
           <h1>Marketplace</h1>
-          <p>Fresh produce from farmers across Zambia.</p>
+          <p>{publicMode ? "Fresh produce from farmers across Zambia. Join free to ask a farmer to sell to you." : "Fresh produce from farmers across Zambia."}</p>
         </div>
       </div>
 
@@ -83,7 +108,7 @@ export default function Marketplace() {
           </Field>
           <Field label="Sort by" htmlFor="msort">
             <select id="msort" value={form.sort} onChange={set("sort")}>
-              {SORTS.map((s) => (
+              {SORTS.filter((s) => !publicMode || s.value !== "nearest").map((s) => (
                 <option key={s.value} value={s.value}>
                   {s.label}
                 </option>
@@ -129,27 +154,33 @@ export default function Marketplace() {
               </Field>
             </div>
             <div className="field-row">
-              <Field label="At least this many available" htmlFor="mqty">
-                <input id="mqty" type="number" min="1" inputMode="numeric" value={form.min_quantity} onChange={set("min_quantity")} />
-              </Field>
-              <Field label="Within" htmlFor="mrad" hint="Uses the location saved on your profile.">
-                <select id="mrad" value={form.radius_km} onChange={set("radius_km")}>
-                  {RADII.map((r) => (
-                    <option key={r} value={r}>
-                      {r ? `${r} km` : "Any distance"}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              {!publicMode && (
+                <Field label="At least this many available" htmlFor="mqty">
+                  <input id="mqty" type="number" min="1" inputMode="numeric" value={form.min_quantity} onChange={set("min_quantity")} />
+                </Field>
+              )}
+              {!publicMode && (
+                <Field label="Within" htmlFor="mrad" hint="Uses the location saved on your profile.">
+                  <select id="mrad" value={form.radius_km} onChange={set("radius_km")}>
+                    {RADII.map((r) => (
+                      <option key={r} value={r}>
+                        {r ? `${r} km` : "Any distance"}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
             </div>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={form.availability === "all"}
-                onChange={(e) => setForm((f) => ({ ...f, availability: e.target.checked ? "all" : "available" }))}
-              />
-              Also show sold, reserved and past-date listings
-            </label>
+            {!publicMode && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={form.availability === "all"}
+                  onChange={(e) => setForm((f) => ({ ...f, availability: e.target.checked ? "all" : "available" }))}
+                />
+                Also show sold, reserved and past-date listings
+              </label>
+            )}
           </div>
         )}
 
@@ -190,7 +221,7 @@ export default function Marketplace() {
           )}
           <div className="mgrid">
             {st.results.map((l) => (
-              <ListingCard key={l.id} l={l} />
+              <ListingCard key={l.id} l={l} base={base} />
             ))}
           </div>
           {st.results.length < st.total && (
@@ -215,10 +246,10 @@ function Cover({ l }) {
   );
 }
 
-function ListingCard({ l }) {
+function ListingCard({ l, base }) {
   const where = l.seller.district ? `${l.seller.district}, ${l.seller.province}` : l.seller.location;
   return (
-    <Link to={`/app/marketplace/${l.id}`} className="mcard" aria-label={`${l.crop}, ${qty(l.available_quantity, l.unit)} from ${l.seller.name}`}>
+    <Link to={`${base}/${l.id}`} className="mcard" aria-label={`${l.crop}, ${qty(l.available_quantity, l.unit)} from ${l.seller.name}`}>
       <Cover l={l} />
       <div className="mbody">
         <div className="mtop">
@@ -248,9 +279,9 @@ function ListingCard({ l }) {
   );
 }
 
-export function ListingDetail() {
+export function ListingDetail({ publicMode = false }) {
   const { id } = useParams();
-  const state = useLoad(() => api(`/marketplace/listings/${id}`), [id]);
+  const state = useLoad(() => api(publicMode ? `/public/listings/${id}` : `/marketplace/listings/${id}`).then((x) => (publicMode ? fromPublic(x) : x)), [id, publicMode]);
   const [photo, setPhoto] = useState(0);
 
   if (state.loading && !state.data) return <Loading text="Opening listing" />;
@@ -261,7 +292,7 @@ export function ListingDetail() {
 
   return (
     <>
-      <Link to="/app/marketplace" className="back">
+      <Link to={publicMode ? "/marketplace" : "/app/marketplace"} className="back">
         <ArrowLeft size={18} aria-hidden="true" /> Marketplace
       </Link>
       <div className="detail-grid">
@@ -315,7 +346,7 @@ export function ListingDetail() {
             <dt>Farm area</dt>
             <dd>
               {where}
-              {l.distance_km !== null && ` · about ${distanceText(l.distance_km)} from you`}
+              {l.distance_km !== null && l.distance_km !== undefined && ` · about ${distanceText(l.distance_km)} from you`}
             </dd>
           </dl>
           {l.description && <p className="listing-desc">{l.description}</p>}
@@ -324,14 +355,31 @@ export function ListingDetail() {
             <Avatar name={l.seller.name} src={l.seller.picture_url} size={52} />
             <div>
               <b>
-                <Link to={`/app/people/${l.seller.id}`}>{l.seller.name}</Link>
+                {publicMode ? l.seller.name : <Link to={`/app/people/${l.seller.id}`}>{l.seller.name}</Link>}
               </b>
               <div className="meta">
-                {l.seller.verification_status === "verified" ? "Verified farmer" : "Not yet verified"}
+                {publicMode ? "Farmer" : l.seller.verification_status === "verified" ? "Verified farmer" : "Not yet verified"}
               </div>
             </div>
           </div>
-          <EnquireBox listing={l} />
+          {publicMode ? (
+            <div className="card enquire">
+              <h2 className="sect" style={{ marginTop: 0 }}>
+                <MessageSquareText size={22} className="icon" aria-hidden="true" /> Interested?
+              </h2>
+              <p>Create a free buyer account to ask this farmer to sell to you. The farmer's profile, picture and distance from you are shown once you are signed in.</p>
+              <div className="cta">
+                <Link to="/register" className="btn">
+                  Join free
+                </Link>
+                <Link to="/login" className="btn btn-quiet">
+                  Log in
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <EnquireBox listing={l} />
+          )}
           <p className="meta">
             Contact details are kept private. FarmLink does not handle payment or delivery: agree those directly once you are in touch.
           </p>
@@ -353,6 +401,7 @@ function EnquireBox({ listing: l }) {
   const mine = useLoad(() => (user.role === "buyer" ? api(`/enquiries?listing_id=${l.id}`) : Promise.resolve([])), [l.id]);
   const [amount, setAmount] = useState(String(l.minimum_order || 1));
   const [message, setMessage] = useState("");
+  const [offer, setOffer] = useState("");
   const { busy, error, setError, run } = useAction();
 
   if (user.role === "farmer") {
@@ -386,9 +435,12 @@ function EnquireBox({ listing: l }) {
     e.preventDefault();
     const n = Number(amount);
     if (!Number.isInteger(n) || n < 1) return setError("Enter a whole number.");
+    const price = offer.trim() === "" ? null : Number(offer);
+    if (price !== null && !(price > 0)) return setError("Enter a price above zero, or leave it empty.");
     run(async () => {
-      await api("/enquiries", { method: "POST", json: { listing_id: l.id, quantity: n, message } });
+      await api("/enquiries", { method: "POST", json: { listing_id: l.id, quantity: n, message, proposed_price: price } });
       setMessage("");
+      setOffer("");
       mine.reload();
       window.dispatchEvent(new Event("enquiries:changed"));
     });
@@ -401,6 +453,9 @@ function EnquireBox({ listing: l }) {
       </h2>
       <Field label={`How many ${l.unit === "head" ? "head" : l.unit === "kg" ? "kg" : `${l.unit}s`}?`} htmlFor="eqty" hint={`Up to ${qty(l.available_quantity, l.unit)}${l.minimum_order ? `, at least ${qty(l.minimum_order, l.unit)}` : ""}.`}>
         <input id="eqty" type="number" min={l.minimum_order || 1} max={l.available_quantity} step="1" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+      </Field>
+      <Field label={`Your price per ${l.unit} (optional)`} htmlFor="eprice" hint={`The farmer asks ${priceText(l.price, l.unit, l.currency)}. Leave empty to accept it.`}>
+        <input id="eprice" type="number" min="0.01" step="0.01" inputMode="decimal" value={offer} onChange={(e) => setOffer(e.target.value)} />
       </Field>
       <Field label="Message to the farmer" htmlFor="emsg" hint={`Optional. When you need it, how you will collect it. ${message.length}/500`}>
         <textarea id="emsg" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} />

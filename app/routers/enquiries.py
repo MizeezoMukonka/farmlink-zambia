@@ -39,6 +39,7 @@ def enquiry_out(e: Enquiry, viewer: User, committed) -> EnquiryOut:
         unit=h.unit,
         message=e.message,
         response=e.response,
+        proposed_price=e.proposed_price,
         estimated_total=h.asking_price_per_kg * e.quantity,
         currency=h.currency,
         created_at=e.created_at,
@@ -65,7 +66,7 @@ def _one(db: Session, e: Enquiry, user: User) -> EnquiryOut:
 
 @router.post("/enquiries", response_model=EnquiryOut, status_code=201)
 def send_enquiry(body: EnquiryIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    return _one(db, enquiries.create(db, user, body.listing_id, body.quantity, body.message), user)
+    return _one(db, enquiries.create(db, user, body.listing_id, body.quantity, body.message, body.proposed_price), user)
 
 
 @router.get("/enquiries", response_model=list[EnquiryOut])

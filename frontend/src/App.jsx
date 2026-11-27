@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
 import { Loading } from "./components/Common";
 import AppShell from "./components/Layout";
@@ -10,6 +10,8 @@ import Enquiries from "./pages/Enquiries";
 import Marketplace, { ListingDetail } from "./pages/Marketplace";
 import Nearby from "./pages/Nearby";
 import Offers from "./pages/Offers";
+import Settings from "./pages/Settings";
+import PublicShell from "./components/PublicShell";
 import { MyProfile, PublicProfile } from "./pages/Profile";
 
 function Home() {
@@ -39,10 +41,20 @@ function Public({ children }) {
   return user ? <Navigate to="/app" replace /> : children;
 }
 
+// The public marketplace: visitors see it as is, signed-in people get the full version.
+function OpenToAll({ children }) {
+  const { user, ready } = useAuth();
+  const { pathname } = useLocation();
+  if (!ready) return <Loading text="Opening FarmLink" />;
+  return user ? <Navigate to={`/app${pathname}`} replace /> : children;
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Public><Landing /></Public>} />
+      <Route path="/marketplace" element={<OpenToAll><PublicShell><Marketplace publicMode /></PublicShell></OpenToAll>} />
+      <Route path="/marketplace/:id" element={<OpenToAll><PublicShell><ListingDetail publicMode /></PublicShell></OpenToAll>} />
       <Route path="/login" element={<Public><AuthPage mode="login" /></Public>} />
       <Route path="/register" element={<Public><AuthPage mode="register" /></Public>} />
       <Route path="/app" element={<Private><AppShell /></Private>}>
@@ -56,6 +68,7 @@ export default function App() {
         <Route path="marketplace/:id" element={<ListingDetail />} />
         <Route path="enquiries" element={<Enquiries />} />
         <Route path="offers" element={<Offers />} />
+        <Route path="settings" element={<Settings />} />
         <Route path="profile" element={<MyProfile />} />
         <Route path="people/:id" element={<PublicProfile />} />
       </Route>
