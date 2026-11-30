@@ -20,6 +20,11 @@ LOGIN_WINDOW = 15 * 60
 REGISTER_PER_VISITOR = 30
 REGISTER_WINDOW = 60 * 60
 
+# "Forgot password" emails: few per address, and few per visitor, so nobody can be spammed.
+RESET_PER_EMAIL = 3
+RESET_PER_VISITOR = 10
+RESET_WINDOW = 60 * 60
+
 # Anonymous browsing of the public marketplace: generous for people, slow for scrapers.
 PUBLIC_PER_VISITOR = 120
 PUBLIC_WINDOW = 60
@@ -90,3 +95,17 @@ def check_public(visitor: str) -> None:
     if wait:
         _refuse(wait, "requests from this connection")
     _events[("public", visitor)].append(_clock())
+
+
+def check_reset_request(visitor: str, email: str) -> bool:
+    """Count a reset request. Returns False when this address already had enough emails
+    (the caller then quietly sends nothing, so the answer never reveals anything)."""
+    wait = _blocked(("reset", visitor), RESET_PER_VISITOR, RESET_WINDOW)
+    if wait:
+        _refuse(wait, "password reset requests from this connection")
+    now = _clock()
+    _events[("reset", visitor)].append(now)
+    if _blocked(("reset-email", email), RESET_PER_EMAIL, RESET_WINDOW):
+        return False
+    _events[("reset-email", email)].append(now)
+    return True

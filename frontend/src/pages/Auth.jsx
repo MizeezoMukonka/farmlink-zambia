@@ -145,6 +145,12 @@ export function AuthPage({ mode }) {
             <PasswordInput id="pw" value={form.password} onChange={set("password")} autoComplete={isRegister ? "new-password" : "current-password"} />
           </Field>
 
+          {!isRegister && (
+            <p className="alt" style={{ margin: "0 0 12px", textAlign: "right" }}>
+              <Link to="/forgot">Forgot your password?</Link>
+            </p>
+          )}
+
           <ErrorNotice error={error} />
 
           <button type="submit" className="btn btn-block" disabled={busy}>

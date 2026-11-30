@@ -1,6 +1,7 @@
-import { KeyRound } from "lucide-react";
+import { Bell, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { api, tokenStore } from "../api";
+import { useAuth } from "../auth";
 import { ErrorNotice, Field, Notice } from "../components/Common";
 import { useAction } from "../hooks";
 
@@ -9,6 +10,22 @@ export default function Settings() {
   const [form, setForm] = useState({ current: "", next: "", again: "" });
   const [done, setDone] = useState(false);
   const { busy, error, setError, run } = useAction();
+  const { user, refreshUser } = useAuth();
+  const mail = useAction();
+  const [mailOn, setMailOn] = useState(user?.email_notifications !== false);
+  const toggleMail = (e) => {
+    const want = e.target.checked;
+    setMailOn(want); // show the change at once; undo it if saving fails
+    mail.run(async () => {
+      try {
+        await api("/auth/notifications", { method: "PUT", json: { enabled: want } });
+        await refreshUser();
+      } catch (err) {
+        setMailOn(!want);
+        throw err;
+      }
+    });
+  };
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const submit = (e) => {
@@ -29,6 +46,17 @@ export default function Settings() {
   return (
     <div className="formcard">
       <h1>Settings</h1>
+      <section className="card form" style={{ marginBottom: 16 }}>
+        <h2 className="sect" style={{ marginTop: 0 }}>
+          <Bell size={22} className="icon" aria-hidden="true" /> Email notifications
+        </h2>
+        <label className="check">
+          <input type="checkbox" checked={mailOn} onChange={toggleMail} />
+          Email me when someone sends, answers or cancels an enquiry
+        </label>
+        <p className="meta">Emails never contain phone numbers, messages or exact locations. Open FarmLink to read the details.</p>
+        <ErrorNotice error={mail.error} />
+      </section>
       <form className="card form" onSubmit={submit}>
         <h2 className="sect" style={{ marginTop: 0 }}>
           <KeyRound size={22} className="icon" aria-hidden="true" /> Change password

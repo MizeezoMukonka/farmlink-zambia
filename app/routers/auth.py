@@ -1,4 +1,6 @@
-from datetime import UTC, datetime
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordRequestForm
@@ -8,9 +10,9 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import current_user
-from ..models import Role, User
-from ..schemas import PasswordChangeIn, RegisterIn, TokenOut, UserOut, check_password_strength
-from .. import throttle
+from ..models import PasswordReset, Role, User
+from ..schemas import ForgotIn, NotificationsIn, PasswordChangeIn, ResetIn, RegisterIn, TokenOut, UserOut, check_password_strength
+from .. import mailer, throttle
 from ..security import create_token, hash_password, verify_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -87,3 +89,60 @@ def change_password(body: PasswordChangeIn, request: Request, db: Session = Depe
     user.password_changed_at = datetime.now(UTC)
     db.commit()
     return TokenOut(access_token=create_token(user.id))
+
+
+RESET_LIFETIME = timedelta(minutes=60)
+
+
+def _hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+@router.post("/forgot", status_code=202)
+def forgot_password(body: ForgotIn, request: Request, db: Session = Depends(get_db)):
+    """Email a one-hour reset link. The answer is the same whether or not the email has an account."""
+    email = body.email.strip().lower()
+    allowed = throttle.check_reset_request(_visitor(request), email)
+    user = db.scalar(select(User).where(User.email == email))
+    if user is not None and allowed:
+        token = secrets.token_urlsafe(32)
+        db.add(PasswordReset(user_id=user.id, token_hash=_hash(token), expires_at=datetime.now(UTC) + RESET_LIFETIME))
+        db.commit()
+        mailer.send(
+            user.email,
+            "Reset your FarmLink password",
+            f"Hello {user.name},\n\nSomeone asked to reset the password for your FarmLink account. "
+            f"If that was you, open this link within one hour:\n\n{mailer.public_url()}/reset?token={token}\n\n"
+            "If it was not you, ignore this email. Your password stays as it is.",
+        )
+    return {"detail": "If that email has an account, we have sent a link to reset the password."}
+
+
+@router.post("/reset", response_model=TokenOut)
+def reset_password(body: ResetIn, request: Request, db: Session = Depends(get_db)):
+    """Choose a new password with the emailed link. The link works once; every older sign-in stops working."""
+    throttle.check_login(_visitor(request), "reset")  # guessing links is limited like guessing passwords
+    now = datetime.now(UTC)
+    row = db.scalar(select(PasswordReset).where(PasswordReset.token_hash == _hash(body.token)))
+    if row is None or row.used_at is not None or row.expires_at < now:
+        throttle.login_failed(_visitor(request), "reset")
+        raise HTTPException(400, "This reset link is not valid any more. Ask for a new one.")
+    user = db.get(User, row.user_id)
+    try:
+        check_password_strength(body.new_password, user.email)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    user.hashed_password = hash_password(body.new_password)
+    user.password_changed_at = now
+    for other in db.scalars(select(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))):
+        other.used_at = now  # every outstanding link dies with this one
+    db.commit()
+    return TokenOut(access_token=create_token(user.id))
+
+
+@router.put("/notifications", response_model=UserOut)
+def set_notifications(body: NotificationsIn, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    user.email_notifications = body.enabled
+    db.commit()
+    db.refresh(user)
+    return user

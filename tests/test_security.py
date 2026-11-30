@@ -25,7 +25,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # The ONLY endpoints that may be used without logging in.
 PUBLIC = {
+    ("post", "/auth/forgot"),  # always answers the same, whether or not the email exists
     ("post", "/auth/login"),
+    ("post", "/auth/reset"),  # needs the emailed one-time secret
     ("post", "/auth/register"),
     ("get", "/catalog"),  # categories and units for forms
     ("get", "/health"),

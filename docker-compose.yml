@@ -1,0 +1,49 @@
+# One small server: FarmLink + PostgreSQL + Caddy (free HTTPS certificates, automatic).
+#   cp .env.example .env   # fill it in
+#   docker compose up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: farmlink
+      POSTGRES_USER: farmlink
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U farmlink -d farmlink"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql+psycopg://farmlink:${POSTGRES_PASSWORD}@db:5432/farmlink
+      FARMLINK_SECRET_KEY: ${FARMLINK_SECRET_KEY:?set FARMLINK_SECRET_KEY in .env}
+      FARMLINK_PUBLIC_URL: ${FARMLINK_PUBLIC_URL:?set FARMLINK_PUBLIC_URL in .env}
+      FARMLINK_SMTP_HOST: ${FARMLINK_SMTP_HOST:-}
+      FARMLINK_SMTP_PORT: ${FARMLINK_SMTP_PORT:-587}
+      FARMLINK_SMTP_USER: ${FARMLINK_SMTP_USER:-}
+      FARMLINK_SMTP_PASSWORD: ${FARMLINK_SMTP_PASSWORD:-}
+      FARMLINK_MAIL_FROM: ${FARMLINK_MAIL_FROM:-}
+    volumes: [uploads:/data/uploads]
+    # not published: only Caddy can reach it
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+
+volumes:
+  dbdata:
+  uploads:
+  caddydata:

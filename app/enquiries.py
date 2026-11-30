@@ -7,12 +7,17 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import listings
+from . import listings, mailer
 from .models import Enquiry, EnquiryStatus, HarvestPlan, Role, User
 from .services import DomainError, require_role
 
 MAX_OPEN_PER_BUYER = 20  # stops one account flooding farmers with requests
 LIVE = (EnquiryStatus.PENDING, EnquiryStatus.ACCEPTED)
+
+
+def _tell(user: User, enquiry: Enquiry, subject: str, line: str) -> None:
+    """Email one of the two people about an enquiry. Contact details are never included."""
+    mailer.notify(user, subject, f"{line}\n\nProduce: {enquiry.listing.crop}, {enquiry.quantity} {enquiry.listing.unit}.")
 
 
 def _now() -> datetime:
@@ -55,6 +60,7 @@ def create(db: Session, buyer: User, listing_id: int, quantity: int, message: st
     db.add(enquiry)
     db.commit()
     db.refresh(enquiry)
+    _tell(listing.farmer, enquiry, "New enquiry on FarmLink", f"{buyer.name} would like to buy your produce.")
     return enquiry
 
 
@@ -89,6 +95,8 @@ def respond(db: Session, farmer: User, enquiry_id: int, accept: bool, note: str)
     e.buyer_seen = False
     db.commit()
     db.refresh(e)
+    word = "accepted" if accept else "declined"
+    _tell(e.buyer, e, f"Your enquiry was {word}", f"{farmer.name} {word} your enquiry. Open FarmLink to read their note.")
     return e
 
 
@@ -103,6 +111,10 @@ def cancel(db: Session, user: User, enquiry_id: int) -> Enquiry:
     e.buyer_seen = is_buyer  # the buyer cancelled it themselves, so there is nothing new for them
     db.commit()
     db.refresh(e)
+    if is_buyer:
+        _tell(e.listing.farmer, e, "An enquiry was cancelled", f"{e.buyer.name} cancelled their enquiry.")
+    else:
+        _tell(e.buyer, e, "An accepted enquiry was cancelled", f"{e.listing.farmer.name} cancelled the accepted enquiry.")
     return e
 
 
@@ -117,6 +129,7 @@ def complete(db: Session, farmer: User, enquiry_id: int) -> Enquiry:
     e.buyer_seen = False
     db.commit()
     db.refresh(e)
+    _tell(e.buyer, e, "Sale marked as completed", f"{farmer.name} marked your sale as completed.")
     return e
 
 

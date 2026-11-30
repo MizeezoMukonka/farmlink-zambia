@@ -4,7 +4,7 @@ import enum
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Float, ForeignKey, Integer, Numeric, String
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Integer, Numeric, String
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
@@ -83,6 +83,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
     # Sign-in tokens issued before this time are refused (set when the password changes).
     password_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # Email about enquiries and replies. On by default; each person can switch it off.
+    email_notifications: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
 
     # Public profile details. The row is created the first time it is needed.
     profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False, lazy="joined")
@@ -235,3 +237,15 @@ class Enquiry(Base):
 
 # Enquiry statuses that hold quantity back from other buyers.
 ENQUIRY_HELD = (EnquiryStatus.PENDING, EnquiryStatus.ACCEPTED, EnquiryStatus.COMPLETED)
+
+
+class PasswordReset(Base):
+    """A one-time link to choose a new password. Only a hash of the secret is stored."""
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

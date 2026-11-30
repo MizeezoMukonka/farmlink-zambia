@@ -64,6 +64,20 @@ class UserOut(BaseModel):
     buyer_type: str | None
     location: str
     picture_url: str | None = None
+    email_notifications: bool = True
+
+
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class NotificationsIn(BaseModel):
+    enabled: bool
 
 
 class TokenOut(BaseModel):

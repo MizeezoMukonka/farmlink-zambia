@@ -13,7 +13,8 @@ import io, re, sys, time
 from datetime import date, timedelta
 from playwright.sync_api import sync_playwright
 
-U = "http://127.0.0.1:4173"
+import os
+U = os.environ.get("FARMLINK_URL", "http://127.0.0.1:4173")
 PW = "correct-horse-1"
 RUN = str(int(time.time()))
 ok, bad = [], []

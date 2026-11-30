@@ -43,10 +43,12 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 345 tests
+python3 -m pytest -q          # API: 374 tests
 cd frontend && npm test       # web app: 18 tests
 # Whole journey through the real pages (optional; see the top of e2e/journey.py):
 python e2e/journey.py desktop    # and: phone
+python e2e/race.py http://127.0.0.1:8000   # many buyers at once: no double booking
+python e2e/recovery.py api.log   # forgot password and email settings (see the top of the file)
 ```
 
 ## Database migrations
@@ -129,6 +131,20 @@ Three different things are never mixed up:
 Only confirmed quantities appear as `confirmed_kg`. Cancelling an order releases its
 quantity again.
 
+## Password reset and email
+
+- **Forgot password:** `/forgot` asks for an email and always answers the same way, so nobody can use it
+  to find out who has an account. The link works once, for one hour, and only a hash of it is stored.
+  Using it signs out every other device. At most 3 emails per address and 10 requests per visitor an hour.
+- **Notifications:** farmers are emailed about new and cancelled enquiries, buyers about accepted,
+  declined, cancelled and completed ones. Emails never contain phone numbers, message text, other
+  people's email addresses or locations. Each person can switch them off in Settings.
+- **Sending:** uses Python's own SMTP, no extra package. Set `FARMLINK_SMTP_HOST`, `FARMLINK_SMTP_PORT`,
+  `FARMLINK_SMTP_USER`, `FARMLINK_SMTP_PASSWORD`, `FARMLINK_MAIL_FROM` and `FARMLINK_PUBLIC_URL`
+  (the address in links). With no SMTP host nothing is sent: the email is printed in the server window,
+  so while developing you can copy the reset link from there. A mail failure never breaks a request.
+- Production: use a real mail provider and set `FARMLINK_PUBLIC_URL`, or reset links will point at localhost.
+
 ## Security
 
 What is protected, and how it is checked (`tests/test_security.py`, `tests/test_journey.py`):
@@ -154,6 +170,10 @@ What is protected, and how it is checked (`tests/test_security.py`, `tests/test_
 - **Uploads:** re-encoded to JPEG (hidden location data removed), random names, served only for names the
   app generated.
 - **Dependencies:** `pip-audit` and `npm audit` reported no known vulnerabilities at the time of this review.
+
+## Putting it online
+
+See **[DEPLOY.md](DEPLOY.md)**: Docker with automatic HTTPS on your own small server, or the free Render plan for a demo. `python -m uvicorn app.server:app` serves the website and the API together.
 
 ### Setting up for production
 
@@ -206,10 +226,12 @@ A processor then confirms 150 kg, leaving 100 kg that still needs a destination.
 | GET | `/marketplace/listings` | any | Browse and filter listings (`q`, `category`, `farm_province`, `farm_district`, `min_price`, `max_price`, `min_quantity`, `radius_km`, `sort`, `availability`, `limit`, `offset`) |
 | GET | `/marketplace/listings/{id}` | any | One listing with its seller |
 | GET | `/public/listings`, `/public/listings/{id}` | anyone | Public marketplace for visitors without an account: no email, no exact place, no distance; `q`, `category`, `farm_province`, `min_price`, `max_price`, `sort` (newest, price_low, price_high, ready_soon), `limit` (max 24). Rate limited per visitor |
+| POST | `/auth/forgot`, `/auth/reset` | anyone | Email a one-hour reset link; choose a new password with it (single use, signs the person in) |
+| PUT | `/auth/notifications` | any | `{enabled}`: switch notification emails on or off |
 | POST | `/auth/password` | any | Change password; older sign-ins stop working and a new token is returned |
 | POST/GET | `/enquiries` (optional `proposed_price` per unit) | buyer sends / either side lists (`status`, `listing_id`, `limit`, `offset`) | Purchase enquiries |
 | GET | `/enquiries/{id}` | buyer or listing's farmer | One enquiry |
-| POST | `/enquiries/{id}/respond` | farmer | `{accept: true or false, note}` |
+| POST | `/enquiries/{id}/respond` | farmer | `{action: accept or reject, note}` |
 | POST | `/enquiries/{id}/cancel`, `/enquiries/{id}/complete` | buyer or farmer / farmer | Cancel, or mark the sale completed |
 | GET/POST | `/enquiries/count`, `/enquiries/seen` | any / buyer | Number for the tab; mark replies as read |
 | GET | `/locations/areas` | anyone | Provinces and districts |
@@ -233,7 +255,7 @@ to check. Use your own photos of real farms and markets if you can.
   farmers and buyers, posting demand, offering, accepting in full and in part, declining,
   cancelling, logging out and back in, and a phone-sized screen with no sideways scrolling.
 - Not tested: real phones and slow networks, screen readers, and Nyanja or Bemba (English only so far).
-- Tested only with **SQLite**. PostgreSQL is supported by setting `DATABASE_URL`
+- Tests run on **SQLite**. The migrations (up, down, up), the full browser journey and the many-buyers race (`e2e/race.py`) were also run once on **PostgreSQL 16**, in production mode, and passed. PostgreSQL is supported by setting `DATABASE_URL`
   (for example `postgresql+psycopg://user:pass@localhost/farmlink`, plus `pip install "psycopg[binary]"`),
   but run the tests against it before relying on it.
 
@@ -243,13 +265,12 @@ to check. Use your own photos of real farms and markets if you can.
 
 - Profile pictures are stored on local disk. Move them to object storage before running on more than one server.
 - Request size is limited inside the app; also cap it at the web server in production.
-- No password reset or email verification, so a forgotten password cannot be recovered, and sign-up
-  cannot prove an email is real. "An account with this email already exists" also reveals which emails
+- Passwords can be reset by email, but sign-up does not verify that an email is real. "An account with this email already exists" also reveals which emails
   are registered; it is kept for usability and limited by the sign-up rate limit.
 - Changing your password signs out every other device, but there is no "log out everywhere" button without changing it, and a stolen token works until it expires (8 hours) or the password changes.
 - Rate limit counts live in one server process. With several workers or servers, move them to a shared store.
 - Buyers are not verified. Decide how you will verify them before real money or produce moves.
-- No phone or contact exchange and no email or SMS notifications: people see replies only inside FarmLink.
+- No phone or contact exchange and no SMS: people exchange messages only inside FarmLink (email only tells them to look).
 - No map yet (the brief lists it as optional; Leaflet with OpenStreetMap would be the way). Nearby farms is a list.
 - Nearby sorting is done in Python after loading matching harvests, fine for a pilot but move it into the database when there are thousands of farms.
 - Matching ignores location and distance, and delivery dates versus harvest dates. Distance exists on profiles but is not used by matching yet.
