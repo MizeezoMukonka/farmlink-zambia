@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -148,11 +148,11 @@ def public_profile(user_id: int, viewer: User = Depends(current_user), db: Sessi
 def profile_picture(filename: str):
     """Pictures are public profile content and <img> tags cannot send a login token.
     File names are random, and only names this app generated are ever served."""
-    path = media.profile_picture_path(filename)
-    if path is None:
+    data = media.read_profile_picture(filename)
+    if data is None:
         raise HTTPException(404, "Picture not found.")
-    return FileResponse(
-        path,
+    return Response(
+        data,
         media_type="image/jpeg",
         headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"},
     )

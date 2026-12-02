@@ -43,7 +43,7 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 374 tests
+python3 -m pytest -q          # API: 389 tests
 cd frontend && npm test       # web app: 18 tests
 # Whole journey through the real pages (optional; see the top of e2e/journey.py):
 python e2e/journey.py desktop    # and: phone
@@ -173,7 +173,7 @@ What is protected, and how it is checked (`tests/test_security.py`, `tests/test_
 
 ## Putting it online
 
-See **[DEPLOY.md](DEPLOY.md)**: Docker with automatic HTTPS on your own small server, or the free Render plan for a demo. `python -m uvicorn app.server:app` serves the website and the API together.
+See **[DEPLOY.md](DEPLOY.md)**: website on Vercel, API on Render, database and photos on Supabase (or Docker with automatic HTTPS on one server). `python -m uvicorn app.server:app` serves the website and the API together. `python -m app.check_storage` tests the photo storage settings.
 
 ### Setting up for production
 
@@ -263,7 +263,7 @@ to check. Use your own photos of real farms and markets if you can.
 
 - The login token is kept in the browser's local storage. Move to secure cookies before handling money.
 
-- Profile pictures are stored on local disk. Move them to object storage before running on more than one server.
+- Photos are on local disk unless you set the `FARMLINK_SUPABASE_*` variables (private Supabase Storage bucket). That path was tested against a fake storage server only, so run `python -m app.check_storage` against your real project.
 - Request size is limited inside the app; also cap it at the web server in production.
 - Passwords can be reset by email, but sign-up does not verify that an email is real. "An account with this email already exists" also reveals which emails
   are registered; it is kept for usability and limited by the sign-up rate limit.

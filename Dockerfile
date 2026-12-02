@@ -19,6 +19,6 @@ COPY --from=web /web/dist ./frontend/dist
 RUN useradd --create-home farm && mkdir -p /data/uploads && chown -R farm /data
 USER farm
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import os, urllib.request as u; u.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8000') + '/health')"
 # --proxy-headers so each visitor's real address reaches the rate limits (the proxy in front is trusted).
 CMD ["sh", "-c", "uvicorn app.server:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips '*'"]

@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -191,11 +191,11 @@ def remove_photo(harvest_id: int, image_id: int, db: Session = Depends(get_db), 
 def produce_photo(filename: str):
     """Listing photos are public content and <img> tags cannot send a login token.
     File names are random, and only names this app generated are ever served."""
-    path = media.produce_photo_path(filename)
-    if path is None:
+    data = media.read_produce_photo(filename)
+    if data is None:
         raise HTTPException(404, "Photo not found.")
-    return FileResponse(
-        path,
+    return Response(
+        data,
         media_type="image/jpeg",
         headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"},
     )

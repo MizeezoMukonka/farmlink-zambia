@@ -1,19 +1,24 @@
-# Render "Blueprint": a free demo. Free plan limits: the site sleeps after 15 minutes idle,
-# uploaded photos are lost on every restart, and the free database expires after 30 days.
-# Use docker-compose.yml on a small server for anything people will rely on.
+# Render "Blueprint" for the API (the website is on Vercel, the database and photos on Supabase).
+# Render's free plan sleeps after 15 minutes idle and has no permanent disk, which is fine here because
+# nothing important is stored on it. Values marked sync:false are typed in on Render, never committed.
 services:
   - type: web
-    name: farmlink
+    name: farmlink-api
     runtime: docker
     plan: free
     healthCheckPath: /health
     envVars:
-      - key: DATABASE_URL
-        fromDatabase: {name: farmlink-db, property: connectionString}
       - key: FARMLINK_SECRET_KEY
         generateValue: true
-      - key: FARMLINK_PUBLIC_URL
-        sync: false   # you type it in after the first deploy, e.g. https://farmlink.onrender.com
-databases:
-  - name: farmlink-db
-    plan: free
+      - key: DATABASE_URL            # Supabase "Session pooler" connection string
+        sync: false
+      - key: FARMLINK_PUBLIC_URL     # your Vercel address, e.g. https://farmlink.vercel.app
+        sync: false
+      - key: FARMLINK_CORS_ORIGINS   # the same Vercel address
+        sync: false
+      - key: FARMLINK_SUPABASE_URL   # https://<project>.supabase.co
+        sync: false
+      - key: FARMLINK_SUPABASE_SERVICE_KEY
+        sync: false
+      - key: FARMLINK_SUPABASE_BUCKET
+        value: farmlink-media
