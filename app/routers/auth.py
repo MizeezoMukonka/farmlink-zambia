@@ -15,6 +15,9 @@ from ..schemas import ForgotIn, NotificationsIn, PasswordChangeIn, ResetIn, Regi
 from .. import mailer, throttle
 from ..security import create_token, hash_password, verify_password
 
+# Date of the Terms and Privacy Policy text shown on the website (frontend/src/legal.js uses the same value).
+CURRENT_TERMS_VERSION = "2026-12-08"
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 # Hash of a throwaway password, checked when the email is unknown so that
@@ -29,6 +32,8 @@ def _visitor(request: Request) -> str:
 @router.post("/register", response_model=UserOut, status_code=201)
 def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
     throttle.check_register(_visitor(request))
+    if not body.accept_terms:
+        raise HTTPException(422, "Please agree to the Terms of Use and the Privacy Policy to create an account.")
     if body.role == "buyer" and body.buyer_type is None:
         raise HTTPException(422, "Buyers must say what type of buyer they are.")
     if body.role == "farmer" and body.buyer_type is not None:
@@ -40,6 +45,8 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
         role=Role(body.role),
         buyer_type=body.buyer_type,
         location=body.location,
+        terms_accepted_at=datetime.now(UTC),
+        terms_version=body.terms_version or CURRENT_TERMS_VERSION,
     )
     db.add(user)
     try:

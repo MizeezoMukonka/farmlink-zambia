@@ -1,5 +1,6 @@
 import { Bell, KeyRound } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api, tokenStore } from "../api";
 import { useAuth } from "../auth";
 import { ErrorNotice, Field, Notice } from "../components/Common";
@@ -56,6 +57,14 @@ export default function Settings() {
         </label>
         <p className="meta">Emails never contain phone numbers, messages or exact locations. Open FarmLink to read the details.</p>
         <ErrorNotice error={mail.error} />
+      </section>
+      <section className="card form" style={{ marginBottom: 16 }}>
+        <h2 className="sect" style={{ marginTop: 0 }}>Your information</h2>
+        <p>
+          Read why FarmLink collects your information and what you can ask us to do with it in the{" "}
+          <Link to="/privacy">Privacy Policy</Link>. The rules for using FarmLink are in the{" "}
+          <Link to="/terms">Terms of Use</Link>.
+        </p>
       </section>
       <form className="card form" onSubmit={submit}>
         <h2 className="sect" style={{ marginTop: 0 }}>

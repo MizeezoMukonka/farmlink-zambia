@@ -1,6 +1,7 @@
 import { ChevronDown, ClipboardList, Compass, House, LogOut, PackagePlus, Sprout, Store, Handshake, MessageSquareText, Settings as Cog, ShoppingBasket, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import LegalLine from "./LegalLine";
 import { api, tokenStore } from "../api";
 import { useAuth } from "../auth";
 import { Avatar, buyerTypeLabel } from "./Common";
@@ -195,6 +196,9 @@ export default function AppShell() {
       </header>
       <main className="main">
         <Outlet />
+        <footer className="footer applegal">
+          <LegalLine />
+        </footer>
       </main>
       {/* Profile is in the account menu, so the bottom bar keeps room for the labels. */}
       <nav className="tabbar" aria-label="Main" style={{ "--tabs": tabs.length }}>

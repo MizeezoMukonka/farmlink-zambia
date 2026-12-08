@@ -199,7 +199,7 @@ def test_crop_names_are_normalised(make_actor):
 
 
 def test_registration_rules(client):
-    base = {"email": "x@example.com", "password": "longenough1", "name": "X", "location": "Kafue"}
+    base = {"accept_terms": True, "email": "x@example.com", "password": "longenough1", "name": "X", "location": "Kafue"}
     assert client.post("/auth/register", json={**base, "role": "buyer"}).status_code == 422  # no buyer type
     assert client.post("/auth/register", json={**base, "role": "farmer", "buyer_type": "trader"}).status_code == 422
     assert client.post("/auth/register", json={**base, "role": "farmer", "password": "short"}).status_code == 422

@@ -41,7 +41,7 @@ JS = r"""
 
 def client(email, role, name):
     c = httpx.Client(base_url=API + "/api", timeout=30)
-    body = {"email": email, "password": PW, "name": name, "role": role, "location": "Lusaka"}
+    body = {"accept_terms": True, "email": email, "password": PW, "name": name, "role": role, "location": "Lusaka"}
     if role == "buyer":
         body["buyer_type"] = "trader"
     assert c.post("/auth/register", json=body).status_code == 201
@@ -61,7 +61,7 @@ def main():
     f.post(f"/enquiries/{e1['id']}/respond", json={"action": "accept", "note": "Friday at the farm gate"})
     b.post("/enquiries", json={"listing_id": h["id"], "quantity": 20, "message": "Second ask"})
     routes = {
-        "public": ["/", "/login", "/register", "/forgot", "/marketplace", f"/marketplace/{h['id']}"],
+        "public": ["/", "/login", "/register", "/forgot", "/terms", "/privacy", "/marketplace", f"/marketplace/{h['id']}"],
         "farmer": ["/app", "/app/harvests/new", f"/app/harvests/{h['id']}", "/app/marketplace", f"/app/marketplace/{h['id']}", "/app/enquiries", "/app/profile", "/app/settings", "/app/nearby"],
         "buyer": ["/app", "/app/marketplace", f"/app/marketplace/{h['id']}", "/app/enquiries", "/app/profile", "/app/nearby", "/app/settings"],
     }

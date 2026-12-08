@@ -38,6 +38,9 @@ class RegisterIn(BaseModel):
     role: Literal["farmer", "buyer"]
     buyer_type: BuyerType | None = None
     location: str = Field(min_length=1, max_length=120)
+    # Agreement to the Terms of Use and Privacy Policy. Required: refused on the server, not only in the form.
+    accept_terms: bool = False
+    terms_version: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
     @field_validator("name", "location")
     @classmethod

@@ -1,3 +1,4 @@
+import { LEGAL_VERSION } from "../legal";
 import { Eye, EyeOff, LogIn, Store, Tractor, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -47,7 +48,7 @@ export function AuthPage({ mode }) {
   const isRegister = mode === "register";
   const { login, register } = useAuth();
   const navigate = useNavigate();
-  const { busy, error, run } = useAction();
+  const { busy, error, setError, run } = useAction();
 
   const [role, setRole] = useState("farmer");
   const [form, setForm] = useState({
@@ -58,12 +59,19 @@ export function AuthPage({ mode }) {
     buyer_type: "trader",
   });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const [agreed, setAgreed] = useState(false);
 
   const submit = (e) => {
     e.preventDefault();
+    if (isRegister && !agreed) {
+      setError("Please tick the box to agree to the Terms of Use and the Privacy Policy.");
+      return;
+    }
     run(async () => {
       if (isRegister) {
         await register({
+          accept_terms: true,
+          terms_version: LEGAL_VERSION,
           email: form.email.trim(),
           password: form.password,
           name: form.name,
@@ -144,6 +152,18 @@ export function AuthPage({ mode }) {
           <Field label="Password" htmlFor="pw" hint={isRegister ? "At least 8 characters." : undefined}>
             <PasswordInput id="pw" value={form.password} onChange={set("password")} autoComplete={isRegister ? "new-password" : "current-password"} />
           </Field>
+
+          {isRegister && (
+            <label className="check agree">
+              <input id="accept" type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+              <span>
+                I am 18 or older and I agree to the{" "}
+                <Link to="/terms" target="_blank" rel="noopener">Terms of Use</Link> and the{" "}
+                <Link to="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>, including that my information
+                is stored on servers outside Zambia.
+              </span>
+            </label>
+          )}
 
           {!isRegister && (
             <p className="alt" style={{ margin: "0 0 12px", textAlign: "right" }}>

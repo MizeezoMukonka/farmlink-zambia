@@ -41,6 +41,7 @@ def register(pg, role, name, email):
     pg.fill("#loc", "Lusaka")
     pg.fill("#email", email)
     pg.fill("#pw", PW)
+    pg.check("#accept")
     pg.locator("button[type=submit]").click()
     pg.wait_for_url("**/app", timeout=8000)
 
@@ -69,6 +70,15 @@ def main(mode):
             return pg
 
         f, y = new(), new()
+        # the agreement box is required, and the legal pages are public
+        f.goto(U + "/register"); f.locator("label[for=r-farmer]").click()
+        f.fill("#name", "No Tick"); f.fill("#loc", "Lusaka"); f.fill("#email", f"notick{RUN}@e2e.zm"); f.fill("#pw", PW)
+        f.locator("button[type=submit]").click(); f.wait_for_selector("text=tick the box")
+        check("sign-up needs the agreement box", "/register" in f.url)
+        for path, heading in (("/terms", "Terms of Use"), ("/privacy", "Privacy Policy")):
+            f.goto(U + path); f.wait_for_selector("article.legal")
+            check(f"{path} is public and readable", heading in f.locator("h1").inner_text() and "All rights reserved" in f.locator("footer").inner_text())
+            check(f"{path} fits the screen", f.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
         # 1-5 farmer: register, profile, location, picture, listing with photo
         register(f, "farmer", "Mary Phiri", farmer_email); check("1 farmer registers", True)
         f.goto(U + "/app/profile")

@@ -38,6 +38,7 @@ def main():
         pg.goto(U + "/register")
         pg.locator("label[for=r-farmer]").click()
         pg.fill("#name", "Recover Farm"); pg.fill("#loc", "Lusaka"); pg.fill("#email", email); pg.fill("#pw", PW)
+        pg.check("#accept")
         pg.locator("button[type=submit]").click(); pg.wait_for_url("**/app")
         # log out, then forget the password
         pg.evaluate("localStorage.clear()"); pg.goto(U + "/login")
@@ -54,6 +55,7 @@ def main():
         link = last_link().replace("http://localhost:5173", U)
         pg.goto(link); pg.fill("#rp-new", NEW); pg.fill("#rp-again", NEW)
         pg.get_by_role("button", name="Save new password").click(); pg.wait_for_url("**/app")
+        pg.wait_for_selector(".appbar", timeout=8000)
         check("reset signs in", pg.locator(".appbar, nav").count() >= 1)
         # the link is single use
         pg.evaluate("localStorage.clear()"); pg.goto(link)

@@ -84,6 +84,10 @@ class User(Base):
     # Sign-in tokens issued before this time are refused (set when the password changes).
     password_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # Email about enquiries and replies. On by default; each person can switch it off.
+    # When, and which version of the Terms and Privacy Policy, this person agreed to at sign-up.
+    # Empty for accounts made before consent was recorded.
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    terms_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
     email_notifications: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
 
     # Public profile details. The row is created the first time it is needed.

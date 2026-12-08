@@ -10,6 +10,7 @@ import Enquiries from "./pages/Enquiries";
 import Marketplace, { ListingDetail } from "./pages/Marketplace";
 import Nearby from "./pages/Nearby";
 import Offers from "./pages/Offers";
+import { PrivacyPage, TermsPage } from "./pages/Legal";
 import { ForgotPage, ResetPage } from "./pages/Recover";
 import Settings from "./pages/Settings";
 import PublicShell from "./components/PublicShell";
@@ -57,6 +58,8 @@ export default function App() {
       <Route path="/marketplace" element={<OpenToAll><PublicShell><Marketplace publicMode /></PublicShell></OpenToAll>} />
       <Route path="/marketplace/:id" element={<OpenToAll><PublicShell><ListingDetail publicMode /></PublicShell></OpenToAll>} />
       <Route path="/login" element={<Public><AuthPage mode="login" /></Public>} />
+      <Route path="/terms" element={<PublicShell><TermsPage /></PublicShell>} />
+      <Route path="/privacy" element={<PublicShell><PrivacyPage /></PublicShell>} />
       <Route path="/forgot" element={<Public><ForgotPage /></Public>} />
       <Route path="/reset" element={<Public><ResetPage /></Public>} />
       <Route path="/register" element={<Public><AuthPage mode="register" /></Public>} />

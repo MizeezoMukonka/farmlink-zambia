@@ -43,7 +43,7 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 389 tests
+python3 -m pytest -q          # API: 396 tests
 cd frontend && npm test       # web app: 18 tests
 # Whole journey through the real pages (optional; see the top of e2e/journey.py):
 python e2e/journey.py desktop    # and: phone
@@ -303,3 +303,7 @@ tests/
   test_matching.py        unit tests for the engine
   test_milestone_flow.py  end-to-end API tests
 ```
+
+## Terms, privacy and consent
+
+`/terms` and `/privacy` are public pages (plain-language template text, have a lawyer review before launch). Sign-up requires agreement, recorded with `terms_accepted_at` and `terms_version`. Set `VITE_CONTACT_EMAIL` on Vercel to show a contact address.

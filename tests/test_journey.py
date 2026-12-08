@@ -21,7 +21,7 @@ def png():
 
 
 def register(client, email, name, role, **extra):
-    r = client.post("/auth/register", json={"email": email, "password": PASSWORD, "name": name, "role": role, "location": "Zambia", **extra})
+    r = client.post("/auth/register", json={"accept_terms": True, "email": email, "password": PASSWORD, "name": name, "role": role, "location": "Zambia", **extra})
     assert r.status_code == 201, r.text
     token = client.post("/auth/login", data={"username": email, "password": PASSWORD}).json()["access_token"]
     return r.json()["id"], {"Authorization": f"Bearer {token}"}

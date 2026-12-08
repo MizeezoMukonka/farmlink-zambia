@@ -1,3 +1,4 @@
+import LegalLine from "./LegalLine";
 import { Link } from "react-router-dom";
 import { Logo } from "./Layout";
 
@@ -31,6 +32,7 @@ export function PublicFooter() {
         FarmLink Zambia is an early pilot by SyntaxSavvy Technologies. Buyers, prices and demand you see come from people
         using the pilot. FarmLink does not handle payments or delivery yet: agree those directly with the other person.
       </p>
+      <LegalLine />
     </footer>
   );
 }

@@ -1346,3 +1346,29 @@ html { scroll-behavior: smooth; }
   .pubbar .btn-small { padding-inline: 10px; white-space: nowrap; }
   .pubbar .logo { font-size: 0; gap: 0; } /* mark only; the name stays for screen readers */
 }
+
+/* ---------- legal pages and footers ---------- */
+.legal { max-width: 760px; margin: 0 auto; padding: 8px 0 32px; line-height: 1.6; }
+.legal h2 { margin: 28px 0 8px; font-size: 1.2rem; }
+.legal ul { padding-left: 22px; }
+.legal li { margin: 4px 0; }
+.legal a { color: var(--leaf-strong); }
+.legal .meta { color: var(--muted); font-size: 0.95rem; }
+.legal-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.95rem; }
+.legal-table th, .legal-table td { text-align: left; vertical-align: top; padding: 10px 10px; border-bottom: 1px solid var(--line); }
+.legal-table th { color: var(--muted); font-weight: 700; }
+@media (max-width: 640px) {
+  .legal-table thead { display: none; }
+  .legal-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .legal-table td { display: block; border: 0; padding: 4px 0; }
+  .legal-table td:nth-child(1) { font-weight: 700; }
+  .legal-table td:nth-child(2)::before { content: "Why: "; color: var(--muted); }
+  .legal-table td:nth-child(3)::before { content: "Who can see it: "; color: var(--muted); }
+}
+.legal-line { margin: 8px 0 0; font-size: 0.9rem; }
+.legal-line a { color: inherit; text-decoration: underline; }
+.applegal { padding-bottom: 96px; } /* keeps the notice clear of the phone tab bar */
+.check.agree { display: flex; gap: 10px; align-items: flex-start; margin: 4px 0 14px; line-height: 1.45; }
+.check.agree input { margin-top: 4px; flex-shrink: 0; }
+.check.agree a { color: var(--leaf-strong); }
+@media (min-width: 900px) { .applegal { padding-bottom: 32px; } }

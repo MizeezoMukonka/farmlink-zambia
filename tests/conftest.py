@@ -71,6 +71,7 @@ class Actor:
             "name": name,
             "role": role,
             "location": location,
+            "accept_terms": True,
         }
         if buyer_type:
             body["buyer_type"] = buyer_type

@@ -16,7 +16,7 @@ PW, RUN = "correct-horse-1", str(int(time.time()))
 
 def account(role, i):
     email = f"{role}{i}.{RUN}@race.zm"
-    body = {"email": email, "password": PW, "name": f"{role} {i}", "role": role, "location": "Lusaka"}
+    body = {"accept_terms": True, "email": email, "password": PW, "name": f"{role} {i}", "role": role, "location": "Lusaka"}
     if role == "buyer":
         body["buyer_type"] = "trader"
     c = httpx.Client(base_url=BASE, timeout=30, headers={"X-Forwarded-For": f"10.0.{i}.1"})

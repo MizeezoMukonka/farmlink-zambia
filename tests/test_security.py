@@ -200,10 +200,10 @@ def test_profile_updates_cannot_change_identity_or_trust(client, farmer):
 
 
 def test_registration_ignores_attempts_to_pick_trust_or_id(client):
-    client.post("/auth/register", json={"email": "first@x.zm", "password": PASSWORD, "name": "First", "role": "buyer", "buyer_type": "trader", "location": "Kafue"})
+    client.post("/auth/register", json={"accept_terms": True, "email": "first@x.zm", "password": PASSWORD, "name": "First", "role": "buyer", "buyer_type": "trader", "location": "Kafue"})
     r = client.post(
         "/auth/register",
-        json={"email": "new@x.zm", "password": PASSWORD, "name": "New", "role": "farmer", "location": "Kafue", "id": 1, "verification_status": "verified", "is_admin": True},
+        json={"accept_terms": True, "email": "new@x.zm", "password": PASSWORD, "name": "New", "role": "farmer", "location": "Kafue", "id": 1, "verification_status": "verified", "is_admin": True},
     )
     assert r.status_code == 201 and r.json()["id"] != 1
     login = client.post("/auth/login", data={"username": "new@x.zm", "password": PASSWORD}).json()
@@ -355,7 +355,7 @@ def test_hostile_text_never_crashes_the_api(world, client):
         path_text = quote(text, safe="")
         calls = [
             client.post("/auth/login", data={"username": text, "password": text}),
-            client.post("/auth/register", json={"email": "x@x.zm", "password": text, "name": text, "role": "farmer", "location": text}),
+            client.post("/auth/register", json={"accept_terms": True, "email": "x@x.zm", "password": text, "name": text, "role": "farmer", "location": text}),
             f.post("/harvests", json={**harvest_body(), "crop": text, "description": text, "quality": text, "location": text}),
             f.client.put("/profiles/me", headers=f.headers, json={"name": text, "description": text}),
             f.client.put("/locations/me", headers=f.headers, json={"province": text, "district": text, "town": text}),
@@ -432,7 +432,7 @@ def test_guessing_many_accounts_from_one_place_is_stopped(client, monkeypatch):
 
 def test_sign_ups_are_limited_per_connection(client, monkeypatch):
     monkeypatch.setattr(throttle, "REGISTER_PER_VISITOR", 3)
-    body = lambda i: {"email": f"u{i}@x.zm", "password": PASSWORD, "name": "U", "role": "farmer", "location": "Kafue"}  # noqa: E731
+    body = lambda i: {"accept_terms": True, "email": f"u{i}@x.zm", "password": PASSWORD, "name": "U", "role": "farmer", "location": "Kafue"}  # noqa: E731
     assert [client.post("/auth/register", json=body(i)).status_code for i in range(3)] == [201, 201, 201]
     r = client.post("/auth/register", json=body(4))
     assert r.status_code == 429 and "retry-after" in r.headers
@@ -440,12 +440,12 @@ def test_sign_ups_are_limited_per_connection(client, monkeypatch):
 
 @pytest.mark.parametrize("password", ["password", "12345678", "aaaaaaaa", "Farmlink", "zambia123", "mary.phiri", "mary.phiri@x.zm"])
 def test_obvious_passwords_are_refused(client, password):
-    r = client.post("/auth/register", json={"email": "mary.phiri@x.zm", "password": password, "name": "Mary", "role": "farmer", "location": "Kafue"})
+    r = client.post("/auth/register", json={"accept_terms": True, "email": "mary.phiri@x.zm", "password": password, "name": "Mary", "role": "farmer", "location": "Kafue"})
     assert r.status_code == 422, password
 
 
 def test_a_normal_password_is_accepted(client):
-    r = client.post("/auth/register", json={"email": "mary@x.zm", "password": "mango-tree-42", "name": "Mary", "role": "farmer", "location": "Kafue"})
+    r = client.post("/auth/register", json={"accept_terms": True, "email": "mary@x.zm", "password": "mango-tree-42", "name": "Mary", "role": "farmer", "location": "Kafue"})
     assert r.status_code == 201
 
 

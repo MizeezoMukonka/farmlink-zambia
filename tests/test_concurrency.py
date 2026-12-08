@@ -41,7 +41,7 @@ def shared(tmp_path):
 
 def person(email, role, **extra):
     c = TestClient(app)
-    c.post("/auth/register", json={"email": email, "password": PASSWORD, "name": email.split("@")[0], "role": role, "location": "Kafue", **extra})
+    c.post("/auth/register", json={"accept_terms": True, "email": email, "password": PASSWORD, "name": email.split("@")[0], "role": role, "location": "Kafue", **extra})
     token = c.post("/auth/login", data={"username": email, "password": PASSWORD}).json()["access_token"]
     c.headers["Authorization"] = f"Bearer {token}"
     return c
