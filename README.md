@@ -47,6 +47,7 @@ python3 -m pytest -q          # API: 389 tests
 cd frontend && npm test       # web app: 18 tests
 # Whole journey through the real pages (optional; see the top of e2e/journey.py):
 python e2e/journey.py desktop    # and: phone
+python e2e/contrast.py   # every screen, light and dark mode: reports text that is hard to read
 python e2e/race.py http://127.0.0.1:8000   # many buyers at once: no double booking
 python e2e/recovery.py api.log   # forgot password and email settings (see the top of the file)
 ```
