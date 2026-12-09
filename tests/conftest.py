@@ -64,7 +64,7 @@ def client():
 class Actor:
     """A logged-in test user."""
 
-    def __init__(self, client, email, role, name, buyer_type=None, location="Lusaka"):
+    def __init__(self, client, email, role, name, buyer_type=None, location="Lusaka", **extra):
         body = {
             "email": email,
             "password": PASSWORD,
@@ -75,6 +75,7 @@ class Actor:
         }
         if buyer_type:
             body["buyer_type"] = buyer_type
+        body.update(extra)
         r = client.post("/auth/register", json=body)
         assert r.status_code == 201, r.text
         self.client = client

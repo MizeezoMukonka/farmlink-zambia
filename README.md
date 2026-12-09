@@ -43,8 +43,8 @@ and add a harvest.
 Run the tests:
 
 ```bash
-python3 -m pytest -q          # API: 396 tests
-cd frontend && npm test       # web app: 18 tests
+python3 -m pytest -q          # API: 434 tests
+cd frontend && npm test       # web app: 24 tests
 # Whole journey through the real pages (optional; see the top of e2e/journey.py):
 python e2e/journey.py desktop    # and: phone
 python e2e/contrast.py   # every screen, light and dark mode: reports text that is hard to read
@@ -307,3 +307,15 @@ tests/
 ## Terms, privacy and consent
 
 `/terms` and `/privacy` are public pages (plain-language template text, have a lawyer review before launch). Sign-up requires agreement, recorded with `terms_accepted_at` and `terms_version`. Set `VITE_CONTACT_EMAIL` on Vercel to show a contact address.
+
+## Couriers and deliveries
+
+A third kind of account, **courier**, carries produce for accepted sales.
+
+- Sign-up asks for a vehicle and the provinces the courier works in (changeable later under *My details*, with an availability switch).
+- Once the farmer accepts an enquiry, the farmer or the buyer can **Ask for a courier** on the enquiry card, with a short note (where and when to collect).
+- Couriers see a job board of requests where the pickup or drop-off province is one they cover. The board shows only the produce and the districts. The farmer's and buyer's names and the note appear only to the courier who takes the job.
+- Steps: requested, taken, collected, delivered. A courier can give a job back before collecting it. Either person can cancel before pickup; cancelling the sale cancels the delivery.
+- One courier wins a job even if many press the button at once (one atomic update; `python e2e/courier_race.py URL`). A courier can hold 5 jobs at a time.
+- No phone numbers or exact places are stored or shown; emails never contain names, notes or contact details. There is no payment handling and no live tracking.
+- Tests: `tests/test_courier.py`, `e2e/courier.py` (real browser, phone and desktop), `e2e/courier_race.py`.

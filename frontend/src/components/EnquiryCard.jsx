@@ -5,6 +5,7 @@ import { api, mediaUrl } from "../api";
 import { useAction } from "../hooks";
 import { localDay, money, qty, titleCase } from "../format";
 import { Avatar, buyerTypeShort, ErrorNotice } from "./Common";
+import DeliveryPanel from "./DeliveryPanel";
 
 const STATUS = {
   pending: { buyer: "Waiting for the farmer", farmer: "Needs your answer", cls: "pill-pending", Icon: Clock },
@@ -117,6 +118,8 @@ export default function EnquiryCard({ enquiry: e, role, onChanged }) {
           </button>
         </div>
       )}
+
+      <DeliveryPanel enquiry={e} onChanged={onChanged} />
 
       {canCancel && (
         <div style={{ marginTop: 12 }}>

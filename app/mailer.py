@@ -64,11 +64,11 @@ def send(to: str, subject: str, body: str) -> None:
     threading.Thread(target=_deliver, args=(msg, host), daemon=True).start()
 
 
-def notify(user, subject: str, body: str) -> None:
+def notify(user, subject: str, body: str, path: str = "/app/enquiries") -> None:
     """Tell someone about activity, unless they switched emails off."""
     try:
         if getattr(user, "email_notifications", True):
-            send(user.email, subject, f"{body}\n\nOpen FarmLink: {public_url()}/app/enquiries\n\n"
+            send(user.email, subject, f"{body}\n\nOpen FarmLink: {public_url()}{path}\n\n"
                  "You get these emails because you have a FarmLink account. You can switch them off in Settings.")
     except Exception:  # noqa: BLE001
         log.exception("Notification failed")

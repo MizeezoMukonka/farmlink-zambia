@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import listings, mailer
+from . import deliveries, listings, mailer
 from .models import Enquiry, EnquiryStatus, HarvestPlan, Role, User
 from .services import DomainError, require_role
 
@@ -111,6 +111,7 @@ def cancel(db: Session, user: User, enquiry_id: int) -> Enquiry:
     e.buyer_seen = is_buyer  # the buyer cancelled it themselves, so there is nothing new for them
     db.commit()
     db.refresh(e)
+    deliveries.cancel_for_enquiry(db, e, "The sale it was for was cancelled.", skip=user.id)
     if is_buyer:
         _tell(e.listing.farmer, e, "An enquiry was cancelled", f"{e.buyer.name} cancelled their enquiry.")
     else:

@@ -35,9 +35,12 @@ class RegisterIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     name: str = Field(min_length=1, max_length=120)
-    role: Literal["farmer", "buyer"]
+    role: Literal["farmer", "buyer", "courier"]
     buyer_type: BuyerType | None = None
     location: str = Field(min_length=1, max_length=120)
+    # Couriers only: what they drive and which provinces they will work in.
+    vehicle: Literal["bicycle", "motorbike", "car", "van", "truck"] | None = None
+    covers: list[str] = Field(default_factory=list, max_length=10)
     # Agreement to the Terms of Use and Privacy Policy. Required: refused on the server, not only in the form.
     accept_terms: bool = False
     terms_version: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -562,6 +565,7 @@ class EnquiryOut(BaseModel):
     buyer: PartyOut
     seller: PartyOut
     unread: bool  # True only for the buyer, while a reply has not been opened yet
+    delivery: "DeliverySummaryOut | None" = None  # the latest delivery that was not cancelled
 
 
 class EnquiryCountOut(BaseModel):
@@ -574,3 +578,65 @@ class EnquiryCountOut(BaseModel):
 class PasswordChangeIn(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+
+# --- couriers and deliveries ----------------------------------------------------------------
+
+
+class CourierProfileIn(BaseModel):
+    vehicle: Literal["bicycle", "motorbike", "car", "van", "truck"]
+    covers: list[str] = Field(min_length=1, max_length=10)
+    available: bool = True
+
+
+class CourierProfileOut(BaseModel):
+    vehicle: str
+    covers: list[str]
+    available: bool
+
+
+class DeliveryRequestIn(BaseModel):
+    enquiry_id: int
+    note: str = Field(default="", max_length=300)
+
+    @field_validator("note")
+    @classmethod
+    def tidy_note(cls, v: str) -> str:
+        return _clean(v)
+
+
+class DeliverySummaryOut(BaseModel):
+    """Shown on an enquiry card."""
+
+    id: int
+    status: str
+    courier_id: int | None
+    courier_name: str | None
+    vehicle: str | None
+
+
+class DeliveryOut(BaseModel):
+    """A job. Names appear only for the two people in the sale and for the courier who took the job."""
+
+    id: int
+    enquiry_id: int
+    status: str
+    crop: str
+    quantity: int
+    unit: str
+    note: str
+    pickup_area: str  # district and province only, never an exact place
+    dropoff_area: str
+    farmer_name: str | None
+    buyer_name: str | None
+    courier_id: int | None
+    courier_name: str | None
+    vehicle: str | None
+    created_at: datetime
+    accepted_at: datetime | None
+    picked_up_at: datetime | None
+    delivered_at: datetime | None
+    mine: bool  # True when the viewer is the courier on this job
+
+
+EnquiryOut.model_rebuild()

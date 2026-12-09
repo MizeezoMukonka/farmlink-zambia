@@ -59,7 +59,7 @@ Also consider turning the Supabase **Data API** off (Settings, API) since FarmLi
 
 4. **Optional:** `VITE_CONTACT_EMAIL` = the address people should write to about their data (shown on the Privacy page; hidden if unset). Add it as a normal (not Secret) variable.
 
-Migration `0008` (consent columns) runs automatically on Render at the next deploy.
+Migrations `0008` (consent columns) and `0009` (couriers and deliveries) run automatically on Render at the next deploy.
 
 If you ever change `VITE_API_URL`, redeploy on Vercel: it is baked in when the site is built.
 Vercel "preview" addresses for other branches are different, so they will be blocked by the API on purpose.

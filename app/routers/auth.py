@@ -10,13 +10,14 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import current_user
-from ..models import PasswordReset, Role, User
+from ..models import CourierProfile, PasswordReset, Role, User
+from ..services import DomainError
 from ..schemas import ForgotIn, NotificationsIn, PasswordChangeIn, ResetIn, RegisterIn, TokenOut, UserOut, check_password_strength
-from .. import mailer, throttle
+from .. import deliveries, mailer, throttle
 from ..security import create_token, hash_password, verify_password
 
 # Date of the Terms and Privacy Policy text shown on the website (frontend/src/legal.js uses the same value).
-CURRENT_TERMS_VERSION = "2026-12-08"
+CURRENT_TERMS_VERSION = "2026-12-10"
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,8 +37,16 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(422, "Please agree to the Terms of Use and the Privacy Policy to create an account.")
     if body.role == "buyer" and body.buyer_type is None:
         raise HTTPException(422, "Buyers must say what type of buyer they are.")
-    if body.role == "farmer" and body.buyer_type is not None:
-        raise HTTPException(422, "Farmers do not have a buyer type.")
+    if body.role != "buyer" and body.buyer_type is not None:
+        raise HTTPException(422, "Only buyers have a buyer type.")
+    covers: list[str] = []
+    if body.role == "courier":
+        try:
+            covers = deliveries.check_coverage(body.vehicle, body.covers)
+        except DomainError as e:
+            raise HTTPException(422, e.detail)
+    elif body.vehicle is not None or body.covers:
+        raise HTTPException(422, "Only couriers have a vehicle and delivery areas.")
     user = User(
         email=body.email,
         hashed_password=hash_password(body.password),
@@ -49,7 +58,11 @@ def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
         terms_version=body.terms_version or CURRENT_TERMS_VERSION,
     )
     db.add(user)
+    if body.role == "courier":
+        db.flush()
     try:
+        if body.role == "courier":
+            db.add(CourierProfile(user_id=user.id, vehicle=body.vehicle, provinces="|".join(covers)))
         db.commit()
     except IntegrityError:
         db.rollback()

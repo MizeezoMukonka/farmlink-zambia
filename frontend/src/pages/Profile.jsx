@@ -200,7 +200,7 @@ export function PublicProfile() {
           <h1>{p.name}</h1>
           <p className="meta">
             <UserRound size={16} className="icon" aria-hidden="true" />
-            {isFarmer ? "Farmer" : buyerTypeLabel(p.buyer_type)}
+            {isFarmer ? "Farmer" : p.role === "courier" ? "Courier" : buyerTypeLabel(p.buyer_type)}
             {" · "}
             <MapPin size={16} className="icon" aria-hidden="true" />
             {p.district ? `${p.district}, ${p.province}` : p.location}

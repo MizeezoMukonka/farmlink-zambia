@@ -14,10 +14,12 @@ import { PrivacyPage, TermsPage } from "./pages/Legal";
 import { ForgotPage, ResetPage } from "./pages/Recover";
 import Settings from "./pages/Settings";
 import PublicShell from "./components/PublicShell";
+import CourierHome from "./pages/Courier";
 import { MyProfile, PublicProfile } from "./pages/Profile";
 
 function Home() {
   const { user } = useAuth();
+  if (user.role === "courier") return <CourierHome />;
   return user.role === "farmer" ? <FarmerHome /> : <BuyerHome />;
 }
 
@@ -30,6 +32,10 @@ function Private({ children }) {
 function FarmerOnly({ children }) {
   const { user } = useAuth();
   return user.role === "farmer" ? children : <Navigate to="/app" replace />;
+}
+function NotCourier({ children }) {
+  const { user } = useAuth();
+  return user.role === "courier" ? <Navigate to="/app" replace /> : children;
 }
 function BuyerOnly({ children }) {
   const { user } = useAuth();
@@ -70,10 +76,10 @@ export default function App() {
         <Route path="harvests/:id" element={<FarmerOnly><HarvestDetail /></FarmerOnly>} />
         <Route path="demands/new" element={<BuyerOnly><NewDemand /></BuyerOnly>} />
         <Route path="nearby" element={<BuyerOnly><Nearby /></BuyerOnly>} />
-        <Route path="marketplace" element={<Marketplace />} />
-        <Route path="marketplace/:id" element={<ListingDetail />} />
-        <Route path="enquiries" element={<Enquiries />} />
-        <Route path="offers" element={<Offers />} />
+        <Route path="marketplace" element={<NotCourier><Marketplace /></NotCourier>} />
+        <Route path="marketplace/:id" element={<NotCourier><ListingDetail /></NotCourier>} />
+        <Route path="enquiries" element={<NotCourier><Enquiries /></NotCourier>} />
+        <Route path="offers" element={<NotCourier><Offers /></NotCourier>} />
         <Route path="settings" element={<Settings />} />
         <Route path="profile" element={<MyProfile />} />
         <Route path="people/:id" element={<PublicProfile />} />

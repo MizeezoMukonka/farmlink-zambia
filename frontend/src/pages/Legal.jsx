@@ -48,7 +48,7 @@ export function PrivacyPage() {
         </thead>
         <tbody>
           <tr>
-            <td>Your name, email address, password, whether you are a farmer or a buyer, and the place you typed when you joined</td>
+            <td>Your name, email address, password, whether you are a farmer, a buyer or a courier, and the place you typed when you joined</td>
             <td>To create your account, let you log in, and tell farmers and buyers apart. Your password is stored only as a scrambled code, so nobody, including us, can read it.</td>
             <td>Your name and place are shown with what you sell. Your email and password are never shown to anyone.</td>
           </tr>
@@ -66,6 +66,13 @@ export function PrivacyPage() {
             <td>What you list for sale: crop, amounts, price, dates, description and photos</td>
             <td>To run the marketplace.</td>
             <td>Anyone, including visitors without an account, together with your name and district</td>
+          </tr>
+          <tr>
+            <td>If you are a courier: what you deliver with and the provinces you cover. For a delivery: the note the person who asked for the courier wrote, and the steps (taken, collected, delivered) with their times</td>
+            <td>To match couriers with delivery requests and show everyone how a delivery is going.</td>
+            <td>
+              Your vehicle and name are shown to the farmer and buyer whose delivery you take. Couriers browsing open jobs see only the produce and the general areas. The farmer's and buyer's names and the collection note are shown only to the courier who takes the job.
+            </td>
           </tr>
           <tr>
             <td>Enquiries, offers, prices you propose and messages</td>
@@ -215,6 +222,12 @@ export function TermsPage() {
       </p>
 
       <h2>5. Staying safe when you trade</h2>
+      <p>
+        Couriers are independent people, not employees or agents of {OPERATOR}. A courier is responsible for the produce
+        from the moment they collect it until they deliver it, and farmers, buyers and couriers agree between themselves
+        what happens if something is lost, damaged or late. We do not insure deliveries or handle payments. Do not put
+        phone numbers or other private details in a delivery note.
+      </p>
       <p>
         We do not check who people are or whether what they say is true. A "verified" label, where shown, means only what
         it says on the page. Meet in safe public places where you can, do not pay in advance to someone you do not know,

@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import enquiries, listings, services
+from .. import deliveries, enquiries, listings, services
 from ..database import get_db
 from ..deps import current_user
 from ..models import Enquiry, Role, User
-from ..schemas import EnquiryCountOut, EnquiryIn, EnquiryListingOut, EnquiryOut, EnquiryRespondIn, PartyOut
+from ..schemas import DeliverySummaryOut, EnquiryCountOut, EnquiryIn, EnquiryListingOut, EnquiryOut, EnquiryRespondIn, PartyOut
 
 router = APIRouter(tags=["enquiries"])
 
@@ -32,6 +32,7 @@ def _party(u: User) -> PartyOut:
 def enquiry_out(e: Enquiry, viewer: User, committed) -> EnquiryOut:
     h = e.listing
     state, _ = listings.state_of(h, committed, date.today())
+    d = deliveries.latest(e)
     return EnquiryOut(
         id=e.id,
         status=e.status.value,
@@ -57,6 +58,15 @@ def enquiry_out(e: Enquiry, viewer: User, committed) -> EnquiryOut:
         buyer=_party(e.buyer),
         seller=_party(h.farmer),
         unread=viewer.id == e.buyer_id and not e.buyer_seen,
+        delivery=None
+        if d is None
+        else DeliverySummaryOut(
+            id=d.id,
+            status=d.status.value,
+            courier_id=d.courier_id,
+            courier_name=d.courier.name if d.courier else None,
+            vehicle=d.courier.courier_profile.vehicle if d.courier and d.courier.courier_profile else None,
+        ),
     )
 
 
@@ -79,6 +89,8 @@ def my_enquiries(
     user: User = Depends(current_user),
 ):
     """Farmers see enquiries on their listings. Buyers see the ones they sent. Newest first."""
+    if user.role == Role.COURIER:
+        return []
     if user.role == Role.FARMER:
         stmt = enquiries.listing_of_farmer(db, user, listing_id)
     else:

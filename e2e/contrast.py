@@ -39,9 +39,9 @@ JS = r"""
 """
 
 
-def client(email, role, name):
+def client(email, role, name, **extra):
     c = httpx.Client(base_url=API + "/api", timeout=30)
-    body = {"accept_terms": True, "email": email, "password": PW, "name": name, "role": role, "location": "Lusaka"}
+    body = {"accept_terms": True, "email": email, "password": PW, "name": name, "role": role, "location": "Lusaka", **extra}
     if role == "buyer":
         body["buyer_type"] = "trader"
     assert c.post("/auth/register", json=body).status_code == 201
@@ -59,23 +59,31 @@ def main():
         "expected_date": (date.today() + timedelta(days=6)).isoformat(), "location": "Lusaka"}).json()
     e1 = b.post("/enquiries", json={"listing_id": h["id"], "quantity": 50, "message": "I really want them tomorrow", "proposed_price": 16}).json()
     f.post(f"/enquiries/{e1['id']}/respond", json={"action": "accept", "note": "Friday at the farm gate"})
-    b.post("/enquiries", json={"listing_id": h["id"], "quantity": 20, "message": "Second ask"})
+    e2 = b.post("/enquiries", json={"listing_id": h["id"], "quantity": 20, "message": "Second ask"}).json()
+    k, ktok = client(f"ck{RUN}@c.zm", "courier", "Contrast Courier", vehicle="van", covers=["Lusaka"])
+    d1 = b.post("/deliveries", json={"enquiry_id": e1["id"], "note": "Farm gate"}).json()
+    f.post(f"/enquiries/{e2['id']}/respond", json={"action": "accept", "note": ""})
+    d2 = f.post("/deliveries", json={"enquiry_id": e2["id"], "note": "Market side"}).json()
+    k.post(f"/deliveries/{d2['id']}/accept")  # one job taken, one still open
     routes = {
         "public": ["/", "/login", "/register", "/forgot", "/terms", "/privacy", "/marketplace", f"/marketplace/{h['id']}"],
         "farmer": ["/app", "/app/harvests/new", f"/app/harvests/{h['id']}", "/app/marketplace", f"/app/marketplace/{h['id']}", "/app/enquiries", "/app/profile", "/app/settings", "/app/nearby"],
+        "courier": ["/app", "/app#mine", "/app#details", "/app/settings", "/app/profile"],
         "buyer": ["/app", "/app/marketplace", f"/app/marketplace/{h['id']}", "/app/enquiries", "/app/profile", "/app/nearby", "/app/settings"],
     }
     bad = 0
     with sync_playwright() as p:
         br = p.chromium.launch()
         for scheme in ("light", "dark"):
-            for who, token in (("public", None), ("farmer", ftok), ("buyer", btok)):
+            for who, token in (("public", None), ("farmer", ftok), ("buyer", btok), ("courier", ktok)):
                 ctx = br.new_context(viewport={"width": 390, "height": 900}, color_scheme=scheme)
                 if token:
                     ctx.add_init_script(f"try{{localStorage.setItem('farmlink_token','{token}')}}catch(e){{}}")
                 pg = ctx.new_page()
                 for r in routes[who]:
-                    pg.goto(U + r); pg.wait_for_timeout(900)
+                    pg.goto(U + r.split("#")[0]); pg.wait_for_timeout(900)
+                    if "#" in r:
+                        pg.get_by_role("tab", name={"mine": "My jobs", "details": "My details"}[r.split("#")[1]]).click(); pg.wait_for_timeout(500)
                     for key in ("farmlink_token", "token", "access_token"):
                         pass
                     issues = pg.evaluate(JS)

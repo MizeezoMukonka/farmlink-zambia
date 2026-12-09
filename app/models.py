@@ -4,7 +4,7 @@ import enum
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Integer, Numeric, String
+from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
@@ -48,6 +48,7 @@ def _enum(cls):
 class Role(str, enum.Enum):
     FARMER = "farmer"
     BUYER = "buyer"
+    COURIER = "courier"
 
 
 class OfferStatus(str, enum.Enum):
@@ -94,6 +95,7 @@ class User(Base):
     profile: Mapped["Profile | None"] = relationship(back_populates="user", uselist=False, lazy="joined")
     # Private structured location (district and optional exact GPS). See Location.
     place: Mapped["Location | None"] = relationship(back_populates="user", uselist=False)
+    courier_profile: Mapped["CourierProfile | None"] = relationship(uselist=False, viewonly=True)
 
     @property
     def picture_url(self) -> str | None:
@@ -253,3 +255,63 @@ class PasswordReset(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
     used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class DeliveryStatus(str, enum.Enum):
+    REQUESTED = "requested"  # waiting for a courier to take it
+    ACCEPTED = "accepted"  # a courier has taken it
+    PICKED_UP = "picked_up"  # the courier has the produce
+    DELIVERED = "delivered"
+    CANCELLED = "cancelled"
+
+
+# A delivery still in progress. An enquiry can have only one of these at a time.
+DELIVERY_LIVE = (DeliveryStatus.REQUESTED, DeliveryStatus.ACCEPTED, DeliveryStatus.PICKED_UP)
+VEHICLES = ("bicycle", "motorbike", "car", "van", "truck")
+
+
+class CourierProfile(Base):
+    """What a courier offers: a vehicle and the provinces they will work in."""
+
+    __tablename__ = "courier_profiles"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    vehicle: Mapped[str] = mapped_column(String(20))
+    provinces: Mapped[str] = mapped_column(String(300))  # province names joined with "|"
+    available: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, onupdate=_now)
+
+    @property
+    def covers(self) -> list[str]:
+        return [p for p in self.provinces.split("|") if p]
+
+
+class Delivery(Base):
+    """A request to carry the produce of an accepted enquiry from the farmer to the buyer."""
+
+    __tablename__ = "deliveries"
+    __table_args__ = (
+        Index(
+            "uq_deliveries_one_live",
+            "enquiry_id",
+            unique=True,
+            sqlite_where=text("status IN ('requested','accepted','picked_up')"),
+            postgresql_where=text("status IN ('requested','accepted','picked_up')"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    enquiry_id: Mapped[int] = mapped_column(ForeignKey("enquiries.id"), index=True)
+    courier_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, nullable=True)
+    requested_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    status: Mapped[DeliveryStatus] = mapped_column(_enum(DeliveryStatus), default=DeliveryStatus.REQUESTED)
+    note: Mapped[str] = mapped_column(String(300), default="", server_default="")  # where and when, written by the requester
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, onupdate=_now)
+    accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    picked_up_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+    enquiry: Mapped[Enquiry] = relationship(backref="deliveries")
+    courier: Mapped["User | None"] = relationship(foreign_keys=[courier_id])
+    requested_by: Mapped[User] = relationship(foreign_keys=[requested_by_id])

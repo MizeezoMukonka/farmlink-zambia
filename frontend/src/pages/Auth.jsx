@@ -1,11 +1,12 @@
 import { LEGAL_VERSION } from "../legal";
-import { Eye, EyeOff, LogIn, Store, Tractor, UserPlus } from "lucide-react";
+import { Eye, EyeOff, LogIn, Store, Tractor, Truck, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { BUYER_TYPES, ErrorNotice, Field, PLACES } from "../components/Common";
 import { Logo } from "../components/Layout";
 import Photo from "../components/Photo";
+import CoverageFields from "../components/CoverageFields";
 import { useAction } from "../hooks";
 
 function PasswordInput({ id, value, onChange, autoComplete }) {
@@ -60,11 +61,17 @@ export function AuthPage({ mode }) {
   });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const [agreed, setAgreed] = useState(false);
+  const [vehicle, setVehicle] = useState("motorbike");
+  const [covers, setCovers] = useState([]);
 
   const submit = (e) => {
     e.preventDefault();
     if (isRegister && !agreed) {
       setError("Please tick the box to agree to the Terms of Use and the Privacy Policy.");
+      return;
+    }
+    if (isRegister && role === "courier" && covers.length === 0) {
+      setError("Choose at least one province you will deliver in.");
       return;
     }
     run(async () => {
@@ -78,6 +85,7 @@ export function AuthPage({ mode }) {
           role,
           location: form.location,
           buyer_type: role === "buyer" ? form.buyer_type : null,
+          ...(role === "courier" ? { vehicle, covers } : {}),
         });
       } else {
         await login(form.email, form.password);
@@ -119,9 +127,17 @@ export function AuthPage({ mode }) {
                     <small>I buy produce</small>
                   </label>
                 </div>
+                <div>
+                  <input type="radio" id="r-courier" name="role" checked={role === "courier"} onChange={() => setRole("courier")} />
+                  <label htmlFor="r-courier">
+                    <Truck size={28} aria-hidden="true" />
+                    Courier
+                    <small>I deliver</small>
+                  </label>
+                </div>
               </div>
 
-              <Field label={role === "farmer" ? "Your name or farm name" : "Business or trading name"} htmlFor="name">
+              <Field label={role === "farmer" ? "Your name or farm name" : role === "courier" ? "Your name or delivery business" : "Business or trading name"} htmlFor="name">
                 <input id="name" value={form.name} onChange={set("name")} required maxLength={120} autoComplete="name" />
               </Field>
               {role === "buyer" && (
@@ -135,6 +151,7 @@ export function AuthPage({ mode }) {
                   </select>
                 </Field>
               )}
+              {role === "courier" && <CoverageFields vehicle={vehicle} covers={covers} onVehicle={setVehicle} onCovers={setCovers} />}
               <Field label="Where are you based?" htmlFor="loc">
                 <input id="loc" list="places" value={form.location} onChange={set("location")} required maxLength={120} />
                 <datalist id="places">

@@ -1,4 +1,4 @@
-import { ChevronDown, ClipboardList, Compass, House, LogOut, PackagePlus, Sprout, Store, Handshake, MessageSquareText, Settings as Cog, ShoppingBasket, UserRound } from "lucide-react";
+import { ChevronDown, ClipboardList, Compass, House, LogOut, PackagePlus, Sprout, Store, Truck, Handshake, MessageSquareText, Settings as Cog, ShoppingBasket, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import LegalLine from "./LegalLine";
@@ -37,6 +37,12 @@ const BUYER_NAV = [
   { to: "/app/settings", label: "Settings", Icon: Cog },
 ];
 
+const COURIER_NAV = [
+  { to: "/app", label: "Deliveries", Icon: Truck, end: true },
+  { to: "/app/profile", label: "Profile", Icon: UserRound },
+  { to: "/app/settings", label: "Settings", Icon: Cog },
+];
+
 /** A small number on a tab. The words are for screen readers; sighted people see the number. */
 function Badge({ n, what }) {
   if (!n) return null;
@@ -66,7 +72,7 @@ function AccountMenu({ user, items, onLogout, pending = 0 }) {
   const wrap = useRef(null);
   const button = useRef(null);
   const { pathname } = useLocation();
-  const role = user.role === "farmer" ? "Farmer" : buyerTypeLabel(user.buyer_type);
+  const role = user.role === "farmer" ? "Farmer" : user.role === "courier" ? "Courier" : buyerTypeLabel(user.buyer_type);
   const close = (returnFocus = false) => {
     setOpen(false);
     if (returnFocus) button.current?.focus();
@@ -175,7 +181,7 @@ function useEnquiryCount() {
 
 export default function AppShell() {
   const { user } = useAuth();
-  const base = user.role === "farmer" ? FARMER_NAV : BUYER_NAV;
+  const base = user.role === "farmer" ? FARMER_NAV : user.role === "courier" ? COURIER_NAV : BUYER_NAV;
   const pending = useEnquiryCount();
   const what = user.role === "farmer" ? "new enquiries" : "new replies";
   const items = base.map((i) => (i.to === "/app/enquiries" ? { ...i, badge: pending, what } : i));
